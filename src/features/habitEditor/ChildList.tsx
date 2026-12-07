@@ -19,7 +19,6 @@ type Props = {
   c: Palette;
 };
 
-/** The sub-habits section shared by the new and existing habit editors. */
 export function ChildList({ type, nodes, setNodes, onAdd, onRemove, c }: Props) {
   return (
     <View>

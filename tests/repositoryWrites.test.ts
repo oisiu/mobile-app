@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { TreeDraftCreate, TreeDraftUpdate } from '../src/data/repository';
 import type { Entry, ExportData, Habit } from '../src/domain/types';
 import { validateImport } from '../src/domain/import';
+import { buildTree } from '../src/domain/tree';
+import { flatten, fromNode, type DraftNode } from '../src/features/habitEditor/draftTree';
 import { openTestRepository } from './support/testDatabase';
 
 vi.mock('expo-sqlite', () => ({}));
@@ -156,6 +159,52 @@ describe('Hierarchy save deletions', () => {
     ).rejects.toThrow('Deleted attachment destination');
     expect((await repo.export()).habits).toEqual(before.habits);
   });
+});
+
+it('preserves the visible draft order and archived sibling position when adding a child', async () => {
+  const data = branch();
+  data.habits.push({ ...habit('archived', 'root', 1), archivedAt: now });
+  data.habits.find(item => item.id === 'second')!.sortOrder = 2;
+  const { repo } = await seeded(data);
+  const habits = await repo.habits();
+  const nodes = buildTree(habits)[0].children.map(fromNode);
+  const added: DraftNode = { key: 'new', name: 'New', emoji: '✨', color: null, calendarThreshold: null, children: [] };
+  const updates: TreeDraftUpdate[] = [],
+    creates: TreeDraftCreate[] = [];
+  flatten([...nodes, added], 'root', updates, creates, habits);
+  await repo.editTree('root', updates, creates, []);
+
+  const stored = await repo.habits();
+  expect(buildTree(stored)[0].children.map(child => child.name)).toEqual(['first', 'second', 'New']);
+  expect(
+    stored.filter(item => item.parentId === 'root' && !item.isGeneral).map(({ name, sortOrder }) => [name, sortOrder]),
+  ).toEqual([
+    ['first', 0],
+    ['archived', 1],
+    ['second', 2],
+    ['New', 3],
+  ]);
+});
+
+it('preserves exact imported names when saving unrelated hierarchy edits', async () => {
+  const data = branch();
+  data.habits.find(item => item.id === 'root')!.name = '  Original root  ';
+  data.habits.find(item => item.id === 'first')!.name = '   ';
+  const { repo } = await seeded(data);
+  await repo.editTree(
+    'root',
+    [
+      { id: 'root', name: '  Original root  ', emoji: '•', color: 'blue' },
+      { id: 'first', name: '   ', emoji: '•' },
+      { id: 'second', name: '  Renamed child  ', emoji: '•' },
+    ],
+    [],
+    [],
+  );
+  const saved = new Map((await repo.habits()).map(item => [item.id, item]));
+  expect(saved.get('root')).toMatchObject({ name: '  Original root  ', color: 'blue' });
+  expect(saved.get('first')!.name).toBe('   ');
+  expect(saved.get('second')!.name).toBe('Renamed child');
 });
 
 describe('Root creation through a hierarchy save', () => {

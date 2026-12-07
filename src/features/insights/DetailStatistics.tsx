@@ -8,7 +8,7 @@ import { language, t } from '@/i18n';
 import { Text } from '@/theme/Typography';
 import { useEffect, useMemo, useRef } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import { Header } from './DetailControls';
+import { Header } from './ChartSection';
 import { calendarMonthLabel, dateLabel } from './calendarLabels';
 import { s, type Palette } from './detailStyles';
 const activeDates = (habit: Habit, habits: Habit[], entries: Entry[], dates: string[]) =>

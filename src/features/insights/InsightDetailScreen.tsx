@@ -1,41 +1,29 @@
-import { BucketSize } from '@/domain/analytics';
 import { booleanAnalysis } from '@/domain/booleanAnalysis';
-import { buildTimelineBuckets } from '@/domain/chartTimeline';
 import { todayLocal } from '@/domain/entries';
 import { visibleHabitSnapshot } from '@/domain/habitVisibility';
-import { buildHistorySeries } from '@/domain/history';
-import { Habit } from '@/domain/types';
-import { PopoverAnchor } from '@/features/AnchoredPopover';
+import type { PopoverAnchor } from '@/features/AnchoredPopover';
 import { useApp } from '@/features/AppProvider';
+import { habitRoutePath } from '@/features/habitRoutes';
 import { MoveHabitButton } from '@/features/MoveHabitButton';
 import { usePrefetchRoutes, useResponsiveNavigation } from '@/features/useResponsiveNavigation';
 import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
 import { habitAccent } from '@/theme/habitColors';
-import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, TouchableOpacity, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { ActivityCalendar } from './ActivityCalendar';
 import { CalendarDialog } from './CalendarDialog';
-import {
-  ChartCard,
-  extendTimelineCount,
-  FilterModal,
-  initialTimelineCount,
-  selectionLabel,
-  TimeGroupingMenu,
-} from './DetailControls';
 import { DeferredCardSkeleton } from './DetailSkeletons';
 import { Frequency, Streaks } from './DetailStatistics';
-import { HistoryChart } from './HistoryChart';
-import { StrengthChart } from './StrengthChart';
+import { FilterModal, selectionLabel, type FilterTarget } from './HabitFilter';
+import { DetailHeader } from './detail/DetailHeader';
+import { ConsistencyCard, HistoryCard } from './detail/DetailTimelines';
+import { useDetailSectionReadiness } from './detail/useDetailSectionReadiness';
 import { s } from './detailStyles';
 import { orderedCandidates } from './orderedCandidates';
 import { useChartEntrance } from './useChartEntrance';
 
-type FilterTarget = 'score' | 'history' | 'calendar' | 'streaks' | 'frequency';
-type Series = { habit: Habit; color: string; values: number[] };
 export default function InsightDetailScreen() {
   const [filterAnchor, setFilterAnchor] = useState<PopoverAnchor | null>(null);
   const { id, revealHidden } = useLocalSearchParams<{ id: string; revealHidden?: string }>(),
@@ -56,54 +44,21 @@ export default function InsightDetailScreen() {
     ),
     root = habits.find(h => h.id === id);
   const contentReady = useChartEntrance(id);
-  usePrefetchRoutes(contentReady ? [`/habit/${id}`] : []);
+  const editHref = habitRoutePath('habit', id);
+  usePrefetchRoutes(contentReady ? [editHref] : []);
   const candidates = useMemo(
     () => (root && contentReady ? orderedCandidates(habits, root) : []),
     [habits, root, contentReady],
   );
-  const scoreInitial = useMemo(() => new Set([id]), [id]),
-    historyInitial = useMemo(() => new Set([id]), [id]);
-  const [historyScale, setHistoryScale] = useState<BucketSize>('month'),
-    [historyCount, setHistoryCount] = useState(() => initialTimelineCount('month'));
-  const historyBuckets = useMemo(
-    () => buildTimelineBuckets(historyScale, today, historyCount),
-    [historyScale, today, historyCount],
-  );
-  useEffect(() => {
-    setHistoryScale('month');
-    setHistoryCount(initialTimelineCount('month'));
-  }, [id]);
-  const [scoreScale, setScoreScale] = useState<BucketSize>('day'),
-    [scoreCount, setScoreCount] = useState(60);
-  const scoreBuckets = useMemo(
-    () => buildTimelineBuckets(scoreScale, today, scoreCount),
-    [scoreScale, today, scoreCount],
-  );
-  useEffect(() => {
-    setScoreScale('day');
-    setScoreCount(60);
-  }, [id]);
-  const [scoreIds, setScoreIds] = useState(scoreInitial),
-    [historyIds, setHistoryIds] = useState(historyInitial),
+  const [scoreIds, setScoreIds] = useState(() => new Set([id])),
+    [historyIds, setHistoryIds] = useState(() => new Set([id])),
     [calendarIds, setCalendarIds] = useState(() => new Set([id])),
     [calendarZoom, setCalendarZoom] = useState<string | null>(null),
     [streakId, setStreakId] = useState(id),
     [frequencyId, setFrequencyId] = useState(id),
     [filter, setFilter] = useState<FilterTarget | null>(null);
-  const [calendarReady, setCalendarReady] = useState(false),
-    [historyReady, setHistoryReady] = useState(false),
-    [tailReady, setTailReady] = useState(false),
-    navigation = useResponsiveNavigation();
-  useEffect(() => {
-    setCalendarReady(false);
-    setHistoryReady(false);
-    setTailReady(false);
-  }, [id]);
-  useEffect(() => {
-    if (!contentReady) return;
-    const task = requestIdleCallback(() => setCalendarReady(true), { timeout: 1000 });
-    return () => cancelIdleCallback(task);
-  }, [contentReady]);
+  const { calendarReady, historyReady, tailReady, onLayout, onScroll } = useDetailSectionReadiness(id, contentReady);
+  const navigation = useResponsiveNavigation();
   useEffect(() => {
     setScoreIds(new Set([id]));
     setHistoryIds(new Set([id]));
@@ -125,36 +80,6 @@ export default function InsightDetailScreen() {
     setStreakId(value => (ids.has(value) ? value : root.id));
     setFrequencyId(value => (ids.has(value) ? value : root.id));
   }, [contentReady, root, candidates]);
-  const viewport = useRef({ offset: 0, height: 0 });
-  const revealSections = () => {
-    if (!contentReady) return;
-    const bottom = viewport.current.offset + viewport.current.height;
-    if (bottom > 220) setHistoryReady(true);
-    if (bottom > 700) setTailReady(true);
-  };
-  useEffect(() => {
-    if (contentReady) {
-      const bottom = viewport.current.offset + viewport.current.height;
-      if (bottom > 220) setHistoryReady(true);
-      if (bottom > 700) setTailReady(true);
-    }
-  }, [contentReady, id]);
-
-  const historyData = useMemo(() => {
-    if (!root || !historyReady) return [];
-    const selected = [...(historyIds.size ? historyIds : new Set([root.id]))].map(
-      habitId => candidates.find(habit => habit.id === habitId) ?? root,
-    );
-    return buildHistorySeries(selected, habits, entries, historyBuckets);
-  }, [root, historyReady, historyIds, candidates, habits, entries, historyBuckets]);
-  const scoreSelection = useMemo(() => {
-    if (!root) return [];
-    const selected = [...scoreIds].flatMap(habitId => {
-      const habit = candidates.find(item => item.id === habitId);
-      return habit ? [habit] : [];
-    });
-    return (selected.length ? selected : [root]).map(habit => ({ habit, color: habitAccent(habit, habits, c.accent) }));
-  }, [scoreIds, candidates, root, habits, c.accent]);
   const calendarSelection = useMemo(() => {
     const selected = [...calendarIds].flatMap(habitId => {
       const item = candidates.find(habit => habit.id === habitId);
@@ -166,7 +91,7 @@ export default function InsightDetailScreen() {
     () => calendarSelection.map(item => storedHabits.find(habit => habit.id === item.id) ?? item),
     [calendarSelection, storedHabits],
   );
-  if (!root)
+  if (!storedRoot || !root)
     return (
       <View style={[s.center, { backgroundColor: c.bg }]}>
         <Text style={{ color: c.text }}>{t('categoryNotFound')}</Text>
@@ -174,8 +99,11 @@ export default function InsightDetailScreen() {
     );
   const candidate = (habitId: string) => candidates.find(h => h.id === habitId) ?? root,
     colorFor = (habitId: string) => habitAccent(candidate(habitId), habits, c.accent);
-  const historySeries: Series[] = historyData.map(item => ({ ...item, color: colorFor(item.habit.id) }));
   const currentSingle = filter === 'streaks' ? streakId : frequencyId;
+  const openFilter = (target: FilterTarget, anchor?: PopoverAnchor) => {
+    setFilterAnchor(anchor ?? null);
+    setFilter(target);
+  };
   const setSingle = (habitId: string) => {
     if (filter === 'streaks') setStreakId(habitId);
     else setFrequencyId(habitId);
@@ -190,127 +118,44 @@ export default function InsightDetailScreen() {
       return next;
     });
   };
-  const calendarHabits = calendarSelection,
-    calendarHabit = calendarHabits[0] ?? root;
-  const editHref = `/habit/${root.id}`,
-    editing = navigation.pending === editHref;
+  const calendarHabit = calendarSelection[0] ?? root;
+  const editing = navigation.pending === editHref;
   return (
     <>
       <ScrollView
         style={[s.page, { backgroundColor: c.bg }]}
         contentContainerStyle={s.content}
         scrollEventThrottle={64}
-        onLayout={event => {
-          viewport.current.height = event.nativeEvent.layout.height;
-          revealSections();
-        }}
-        onScroll={event => {
-          viewport.current.offset = event.nativeEvent.contentOffset.y;
-          revealSections();
-        }}
+        onLayout={onLayout}
+        onScroll={onScroll}
       >
-        <View style={s.detailTop}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('back')}
-            hitSlop={{ left: 12, right: 4 }}
-            onPress={() => router.back()}
-            style={({ pressed }) => [s.back, { backgroundColor: pressed ? c.soft : 'transparent' }]}
-          >
-            {({ pressed }) => <Ionicons name="chevron-back" size={16} color={pressed ? c.text : c.muted} />}
-          </Pressable>
-          <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-            {root.emoji} {root.name}
-          </Text>
-          <Pressable
-            disabled={navigation.pending !== null}
-            accessibilityRole="button"
-            accessibilityLabel={`${t('edit')} ${root.name}`}
-            accessibilityState={{ busy: editing, disabled: navigation.pending !== null }}
-            onPress={() => navigation.push(editHref)}
-            style={({ pressed }) => [s.editButton, { backgroundColor: pressed ? c.soft : 'transparent' }]}
-          >
-            {({ pressed }) =>
-              editing ? (
-                <ActivityIndicator size="small" color={c.accent} />
-              ) : (
-                <Ionicons name="pencil-outline" size={16} color={pressed ? c.text : c.muted} />
-              )
-            }
-          </Pressable>
-        </View>
-        <Text style={[s.subtitle, { color: c.muted }]}>{t('detailIntro')}</Text>
-        {storedRoot && storedRoot.type !== 'boolean' && (
-          <View
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('analysisView')}
-            style={[s.periodControls, { backgroundColor: c.soft, marginTop: 0, marginBottom: 16 }]}
-          >
-            {[false, true].map(boolean => {
-              const selected = boolean === booleanView,
-                label = boolean ? t('activity') : t(storedRoot.type);
-              return (
-                <TouchableOpacity
-                  key={String(boolean)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected }}
-                  onPress={() => setAnalysisMode({ id, boolean })}
-                  style={[s.periodButton, selected && { backgroundColor: c.accent }]}
-                >
-                  <Text style={{ color: selected ? c.onAccent : c.text, fontWeight: '700' }}>{label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
-
-        <View style={{ minHeight: 376 }}>
-          <ChartCard
-            chart="score"
-            label={selectionLabel(scoreIds, candidates)}
-            onFilter={anchor => {
-              setFilterAnchor(anchor ?? null);
-              setFilter('score');
-            }}
-            c={c}
-            loading={!contentReady}
-            headerControl={
-              <TimeGroupingMenu
-                key={id}
-                pill
-                scale={scoreScale}
-                label={t('consistencyGrouping')}
-                onChoose={scale => {
-                  setScoreScale(scale);
-                  setScoreCount(initialTimelineCount(scale));
-                }}
-                c={c}
-              />
-            }
-          >
-            <StrengthChart
-              key={`${id}-${scoreScale}`}
-              loading={!contentReady}
-              animateEntrance
-              habit={storedRoot!}
-              buckets={scoreBuckets}
-              bucketSize={scoreScale}
-              selected={scoreSelection}
-              habits={storedHabits}
-              entries={storedEntries}
-              today={today}
-              c={c}
-              timeline
-              onLoadEarlier={() => setScoreCount(count => extendTimelineCount(scoreScale, count))}
-            />
-          </ChartCard>
-        </View>
+        <DetailHeader
+          root={root}
+          storedType={storedRoot.type}
+          booleanView={booleanView}
+          onAnalysisModeChange={boolean => setAnalysisMode({ id, boolean })}
+          editing={editing}
+          navigationPending={navigation.pending !== null}
+          onEdit={() => navigation.push(editHref)}
+          c={c}
+        />
+        <ConsistencyCard
+          root={root}
+          storedRoot={storedRoot}
+          habits={storedHabits}
+          entries={storedEntries}
+          today={today}
+          ready={contentReady}
+          ids={scoreIds}
+          candidates={candidates}
+          onFilter={anchor => openFilter('score', anchor)}
+          c={c}
+        />
         <View style={{ minHeight: 266 }}>
           <ActivityCalendar
             key={id}
             loading={!contentReady || !calendarReady}
-            selected={calendarHabits}
+            selected={calendarSelection}
             label={selectionLabel(calendarIds, candidates)}
             habit={calendarHabit}
             habits={habits}
@@ -318,51 +163,21 @@ export default function InsightDetailScreen() {
             today={today}
             onEdit={setCalendarZoom}
             color={c.accent}
-            onFilter={anchor => {
-              setFilterAnchor(anchor ?? null);
-              setFilter('calendar');
-            }}
+            onFilter={anchor => openFilter('calendar', anchor)}
             c={c}
           />
         </View>
-        {contentReady && historyReady ? (
-          <ChartCard
-            chart="history"
-            label={selectionLabel(historyIds, candidates)}
-            onFilter={anchor => {
-              setFilterAnchor(anchor ?? null);
-              setFilter('history');
-            }}
-            c={c}
-            headerControl={
-              <TimeGroupingMenu
-                key={id}
-                pill
-                scale={historyScale}
-                label={t('historyGrouping')}
-                onChoose={scale => {
-                  setHistoryScale(scale);
-                  setHistoryCount(initialTimelineCount(scale));
-                }}
-                c={c}
-              />
-            }
-          >
-            <HistoryChart
-              key={historyScale}
-              series={historySeries}
-              buckets={historyBuckets}
-              bucketSize={historyScale}
-              type={root.type}
-              c={c}
-              timeline
-              showValues
-              onLoadEarlier={() => setHistoryCount(count => extendTimelineCount(historyScale, count))}
-            />
-          </ChartCard>
-        ) : (
-          <DeferredCardSkeleton c={c} chart="history" />
-        )}
+        <HistoryCard
+          root={root}
+          habits={habits}
+          entries={entries}
+          today={today}
+          ready={contentReady && historyReady}
+          ids={historyIds}
+          candidates={candidates}
+          onFilter={anchor => openFilter('history', anchor)}
+          c={c}
+        />
 
         {contentReady && tailReady ? (
           <>
@@ -372,10 +187,7 @@ export default function InsightDetailScreen() {
               entries={entries}
               today={today}
               color={colorFor(streakId)}
-              onFilter={anchor => {
-                setFilterAnchor(anchor ?? null);
-                setFilter('streaks');
-              }}
+              onFilter={anchor => openFilter('streaks', anchor)}
               c={c}
             />
             <Frequency
@@ -384,10 +196,7 @@ export default function InsightDetailScreen() {
               entries={entries}
               today={today}
               color={colorFor(frequencyId)}
-              onFilter={anchor => {
-                setFilterAnchor(anchor ?? null);
-                setFilter('frequency');
-              }}
+              onFilter={anchor => openFilter('frequency', anchor)}
               c={c}
             />
             <MoveHabitButton key={root.id} habit={root} />

@@ -2,8 +2,6 @@ export const reorderMessages = {
   en: {
     activity: 'Activity',
     newCategory: 'New category',
-    existingCategoriesHelp:
-      'When you save, this category and all its children and records will move here. It will follow the visibility settings of its new group.',
     hiddenCategoriesVisible: 'Hidden habits section enabled below the list.',
     hiddenCategoriesConcealed: 'Hidden habits section hidden.',
     restoreHiddenCategoryHelp:
@@ -32,8 +30,6 @@ export const reorderMessages = {
   es: {
     activity: 'Actividad',
     newCategory: 'Nueva categoría',
-    existingCategoriesHelp:
-      'Al guardar, esta categoría se moverá aquí con todos sus hijos y registros. Tendrá la visibilidad del grupo al que la añadas.',
     hiddenCategoriesVisible: 'Sección de hábitos ocultos activada debajo de la lista.',
     hiddenCategoriesConcealed: 'Sección de hábitos ocultos oculta.',
     restoreHiddenCategoryHelp:

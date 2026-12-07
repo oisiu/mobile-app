@@ -1,5 +1,6 @@
 import { HOME_VISIBLE_DAYS } from './dateWindow';
 import type { Habit, HabitNode } from '@/domain/types';
+import { habitRoutePath } from '@/features/habitRoutes';
 import { t } from '@/i18n';
 import { depthBackground } from '@/theme';
 import { Text } from '@/theme/Typography';
@@ -58,7 +59,7 @@ export const HomeHabitRow = memo(function HomeHabitRow({
   const { habit: h, depth, rootId, groupEnd } = item,
     { drag } = ordering;
   const backgroundColor = depthBackground(c.card, c.soft, depth);
-  const href = `/insight/${h.id}`;
+  const href = habitRoutePath('insight', h.id);
   return (
     <View
       style={[

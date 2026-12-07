@@ -53,8 +53,8 @@ export function HomeHeader({
         accessibilityRole="button"
         accessibilityLabel={t('add')}
         disabled={pending !== null}
-        accessibilityState={{ disabled: pending !== null, busy: pending === '/habit/new' }}
-        onPress={() => push('/habit/new')}
+        accessibilityState={{ disabled: pending !== null, busy: pending === '/habit' }}
+        onPress={() => push('/habit')}
         style={({ pressed }) => [s.add, { backgroundColor: pressed ? c.soft : 'transparent' }]}
       >
         {({ pressed }) => <Ionicons name="add" size={20} color={pressed ? c.text : c.muted} />}

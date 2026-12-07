@@ -3,7 +3,7 @@ import { CalendarThresholdInput } from '@/features/CalendarThresholdInput';
 import { View } from 'react-native';
 import { ChildRowActions } from './ChildActions';
 import { HabitInputs } from './EditorFields';
-import type { DraftNode } from './draftTree';
+import type { DraftNode, DraftPatch } from './draftTree';
 import { s } from './editorStyles';
 import type { Palette } from './editorTypes';
 
@@ -14,7 +14,7 @@ type DraftRowProps = {
   siblingIndex: number;
   siblingCount: number;
   c: Palette;
-  onChange: (key: string, patch: Partial<Pick<DraftNode, 'name' | 'emoji' | 'color' | 'calendarThreshold'>>) => void;
+  onChange: (key: string, patch: DraftPatch) => void;
   onAdd: (key: string) => void;
   onRemove: (node: DraftNode) => void;
   onReorder: (key: string, direction: -1 | 1) => void;
@@ -23,7 +23,6 @@ type DraftRowProps = {
 const MAX_INDENT_LEVELS = 4;
 const INDENT = 14;
 
-/** One editable sub-habit with its own sub-habits nested beneath it. */
 export function DraftRow({
   node,
   depth,
@@ -37,7 +36,7 @@ export function DraftRow({
   onReorder,
 }: DraftRowProps) {
   // Rows nest inside their parent's view, so each level adds one step until the cap.
-  const indent = (Math.min(depth, MAX_INDENT_LEVELS) - Math.min(Math.max(0, depth - 1), MAX_INDENT_LEVELS)) * INDENT;
+  const indent = depth > 0 && depth <= MAX_INDENT_LEVELS ? INDENT : 0;
   return (
     <View style={{ marginLeft: indent }}>
       <View style={[s.childCard, depth > 0 && { borderLeftWidth: 2, borderLeftColor: c.line, paddingLeft: 10 }]}>

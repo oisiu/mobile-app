@@ -15,7 +15,7 @@ Run from the repository root before handoff:
 | `pnpm run audit` | Fixable high/critical production advisories, subject to configured exceptions |
 | `git diff --check` | Whitespace errors |
 
-[Vitest configuration](../vitest.config.ts) owns coverage scope, exclusions, and enforced thresholds. CI retains coverage reports; do not lower thresholds to pass.
+[Vitest configuration](../vitest.config.ts) owns coverage scope, exclusions, and enforced thresholds. CI retains coverage reports; do not lower thresholds to pass. [Knip configuration](../knip.json) includes TypeScript and TSX test suites when tracing references.
 
 ## Automated coverage
 
@@ -28,6 +28,8 @@ The [suite](../tests/) is the source of truth for what is covered. It exercises:
 - Localization: catalog checks require matching English/Spanish key and interpolation-token sets, including zero values, missing parameters, and unsupported-locale fallback.
 
 Add a regression test with every behavior change. Update English and Spanish together for user-facing copy, dialogs, and accessibility labels.
+
+Feature suites group related scenarios under `tests/insights/`, `tests/calendar/`, `tests/habitEditor/`, and the other screen folders. The SQLite import, upgrade, and hierarchy suites live in `tests/data/`. Keep shared screen mocks in `tests/support/screenHarness.tsx` and editor-specific mocks next to the editor suites.
 
 `pnpm test:release` (also in the test/coverage gates) mocks release preparation, stage order, and credential handling. Windows shell gates use Git’s Bash. `pnpm test:release:signing` needs JDK tools/`zip` to sign and verify a synthetic archive.
 
