@@ -37,7 +37,6 @@ type RowActionsProps = {
   c: Palette;
 };
 
-/** One line of direct actions under a sub-habit: add inside, move up/down, delete. */
 export function ChildRowActions({ name, siblingIndex, siblingCount, onAdd, onReorder, onRemove, c }: RowActionsProps) {
   const label = name.trim() || t('newCategory');
   return (

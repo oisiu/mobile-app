@@ -5,7 +5,6 @@ import { extra } from './screen';
 import { settingsMessages } from './settings';
 import { typeChangeMessages } from './typeChange';
 
-// Later groups retain the original lookup precedence for shared keys.
 const english = {
   ...en,
   ...extra.en,

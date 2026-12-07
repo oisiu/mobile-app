@@ -1,6 +1,7 @@
 import { Text } from '@/theme/Typography';
 import { SvgText } from '@/theme/SvgTypography';
 import { visibleHabitSnapshot } from '@/domain/habitVisibility';
+import { habitRoutePath } from '@/features/habitRoutes';
 import { highlightOpacity, toggledHighlight } from '@/features/insights/chartShared';
 import { OverviewLegend } from '@/features/insights/OverviewLegend';
 import { PieCategoryFilter } from '@/features/insights/PieCategoryFilter';
@@ -45,7 +46,7 @@ export default function Insights() {
       return next > today ? today : next;
     });
 
-  usePrefetchRoutes(ranked.map(item => `/insight/${item.habit.id}`));
+  usePrefetchRoutes(ranked.map(item => habitRoutePath('insight', item.habit.id)));
   return (
     <ScrollView style={[s.page, { backgroundColor: c.bg }]} contentContainerStyle={s.content}>
       <View style={{ minHeight: 48, justifyContent: 'center' }}>
@@ -197,7 +198,7 @@ export default function Insights() {
             .sort((a, b) => a.habit.sortOrder - b.habit.sortOrder)
             .map(item => {
               const index = ranked.indexOf(item),
-                href = '/insight/' + item.habit.id,
+                href = habitRoutePath('insight', item.habit.id),
                 pending = navigation.pending === href;
               return (
                 <TouchableOpacity

@@ -38,7 +38,7 @@ export function AppBar() {
             accessibilityLabel={t(item.key)}
             accessibilityState={{ selected }}
             onPress={() =>
-              path.startsWith('/insight/') || path.startsWith('/habit/')
+              path.startsWith('/insight/') || path === '/habit' || path.startsWith('/habit/')
                 ? router.dismissTo(item.href)
                 : router.navigate(item.href)
             }

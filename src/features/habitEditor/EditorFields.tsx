@@ -20,7 +20,7 @@ type HabitInputsProps = {
 };
 export function HabitInputs({ name, emoji, color, onName, onEmoji, onColor, c }: HabitInputsProps) {
   return (
-    <HabitColorPicker value={color ?? null} onChange={onColor} c={c}>
+    <HabitColorPicker value={color} onChange={onColor} c={c}>
       {colorButton => (
         <View>
           <View style={s.nameRow}>

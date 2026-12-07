@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { View } from 'react-native';
-import { ChartHeader } from './DetailControls';
+import { ChartHeader } from './ChartSection';
 import { skeleton, type Palette } from './detailStyles';
 export function DeferredCardSkeleton({ c, chart }: { c: Palette; chart: 'history' | 'bestStreaks' | 'frequency' }) {
   return (

@@ -64,6 +64,8 @@ export function EditorScreen({ c, title, onSave, children, onSavingChange, busy 
         </TouchableOpacity>
       </View>
       <View
+        // Keep the native parent of the inputs stable when the form locks or unlocks during Save.
+        collapsable={false}
         style={s.form}
         pointerEvents={saving || busy || locked ? 'none' : 'auto'}
         accessibilityElementsHidden={saving || busy || locked}

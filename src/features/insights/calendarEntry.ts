@@ -36,7 +36,8 @@ export function calendarInputValue(habit: Habit, draft: CalendarDraft): number |
     value = habit.type === 'duration' ? durationInputToSeconds(input, draft.unit) : input;
   if (!Number.isFinite(value) || value < 0) return null;
   if (habit.type !== 'duration') return value;
-  // Unit conversion can introduce floating-point noise around whole seconds.
   const seconds = Math.round(value);
+  if (seconds === 0) return /[1-9]/.test(draft.value) ? null : 0;
+  // Unit conversion can introduce floating-point noise around nonzero whole seconds.
   return Math.abs(value - seconds) < 1e-7 ? seconds : null;
 }

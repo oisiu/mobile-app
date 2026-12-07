@@ -4,6 +4,7 @@ import { Alert, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useResponsiveNavigation } from '@/features/useResponsiveNavigation';
 import { useApp } from '@/features/AppProvider';
+import { habitRoutePath } from '@/features/habitRoutes';
 import { t } from '@/i18n';
 import { useHabitMutation } from '@/features/useHabitMutation';
 import { depthBackground } from '@/theme';
@@ -71,7 +72,7 @@ export function HiddenCategories({
       )}
       {open &&
         roots.map(h => {
-          const href = list ? `/insight/${encodeURIComponent(h.id)}?revealHidden=1` : `/habit/${h.id}`;
+          const href = list ? habitRoutePath('insight', h.id) + '?revealHidden=1' : habitRoutePath('habit', h.id);
           return (
             <View
               key={h.id}
