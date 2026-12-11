@@ -25,6 +25,7 @@ export function useDraftGuard(dirty: boolean, busy?: { current: boolean }) {
           style: 'destructive',
           onPress: () => {
             prompting.current = false;
+            if (busy?.current) return;
             setAllowed(true);
             repeat();
           },
@@ -39,6 +40,7 @@ export function useDraftGuard(dirty: boolean, busy?: { current: boolean }) {
     );
   });
   return () => {
+    // Clear the router's prevention before the caller queues dismissal in the same turn.
     setAllowed(true);
     disablePrevention();
   };

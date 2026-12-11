@@ -12,7 +12,16 @@ import { language, t } from '@/i18n';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import { addNode, draftKey, dropNode, flatten, fromNode, invalidThresholds, type DraftNode } from './draftTree';
+import {
+  addNode,
+  applyDraftThresholds,
+  dropNode,
+  flatten,
+  fromNode,
+  invalidThresholds,
+  newDraftNode,
+  type DraftNode,
+} from './draftTree';
 import type { ExistingEditorProps } from './editorTypes';
 import { createRootActions } from './rootActions';
 
@@ -56,16 +65,8 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
   });
   const historicalIds = new Set([root.id, ...descendants(habits, root.id).map(h => h.id)]),
     hasHistory = entries.some(entry => historicalIds.has(entry.habitId));
-  const blank = (): DraftNode => ({
-    key: draftKey(),
-    name: '',
-    emoji: '✨',
-    color: null,
-    calendarThreshold: null,
-    children: [],
-  });
   const add = (parentKey?: string) =>
-    setNodes(current => (parentKey ? addNode(current, parentKey, blank(), true) : [blank(), ...current]));
+    setNodes(current => (parentKey ? addNode(current, parentKey, newDraftNode(), true) : [newDraftNode(), ...current]));
   const remove = async (node: DraftNode) => {
     if (savingRef.current || mutation.pending.current || confirming.current) return;
     const commit = () => {
@@ -105,12 +106,6 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
         visit(item.children, values);
       }
     };
-    const thresholds = (items: DraftNode[], values?: Map<string, number | null>): DraftNode[] =>
-      items.map(item => ({
-        ...item,
-        calendarThreshold: values?.get(item.key) ?? null,
-        children: thresholds(item.children, values),
-      }));
     if (type === root.type) {
       const values = new Map<string, number | null>();
       visit(nodes, values);
@@ -120,11 +115,11 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
       // Captured before the ref is cleared, because the state updater runs later.
       const backup = thresholdBackup.current;
       setCalendarThreshold(backup?.root ?? null);
-      setNodes(current => thresholds(current, backup?.values));
+      setNodes(current => applyDraftThresholds(current, backup?.values));
       thresholdBackup.current = null;
     } else {
       setCalendarThreshold(null);
-      setNodes(current => thresholds(current));
+      setNodes(current => applyDraftThresholds(current));
     }
     setType(next);
     setHistoryDraft({ date: '', value: '', unit: 'minutes' });
@@ -184,7 +179,7 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
               : {}),
         };
         const formattedValue = new Intl.NumberFormat(language, {
-          maximumFractionDigits: 20,
+          maximumSignificantDigits: 21,
           useGrouping: false,
         }).format(Number(historyDraft.value));
         const valueLabel =

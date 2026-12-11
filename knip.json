@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["app/**/*.tsx", "tests/**/*.test.ts", "src/data/schema.ts"],
-  "project": ["app/**/*.{ts,tsx}", "src/**/*.{ts,tsx}", "tests/**/*.ts"],
+  "entry": ["app/**/*.tsx", "tests/**/*.test.{ts,tsx}", "src/data/schema.ts"],
+  "project": ["app/**/*.{ts,tsx}", "src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
   "ignoreDependencies": ["expo-updates"]
 }

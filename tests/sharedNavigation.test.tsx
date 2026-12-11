@@ -1,6 +1,7 @@
 import React, { useLayoutEffect } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
+import { habitRoutePath } from '../src/features/habitRoutes';
 import { usePrefetchRoutes, useResponsiveNavigation } from '../src/features/useResponsiveNavigation';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn(), focus: null as null | (() => () => void) }));
@@ -114,3 +115,15 @@ it('prefetches available routes, skips empty entries and reuses equivalent route
   await act(async () => renderer.update(<PrefetchHarness routes={[]} />));
   expect(mocks.prefetch).toHaveBeenCalledTimes(3);
 });
+it.each(['new', 'work/study?#day', '%2F', '(group)', '..', 'hábitos'])(
+  'keeps the imported ID %s in one route segment',
+  id => {
+    const url = new URL(habitRoutePath('habit', id), 'https://example.test');
+    const [root, segment, extra] = url.pathname.slice(1).split('/');
+    expect(root).toBe('habit');
+    expect(extra).toBeUndefined();
+    expect(url.search).toBe('');
+    expect(url.hash).toBe('');
+    expect(decodeURIComponent(decodeURIComponent(segment))).toBe(id);
+  },
+);

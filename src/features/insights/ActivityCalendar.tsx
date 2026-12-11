@@ -2,7 +2,7 @@ import { Entry, Habit } from '@/domain/types';
 import { PopoverAnchor } from '@/features/AnchoredPopover';
 import { View } from 'react-native';
 import { CalendarTimeline } from './CalendarWeekTimeline';
-import { ChartHeader } from './DetailControls';
+import { ChartHeader } from './ChartSection';
 import { s, type Palette } from './detailStyles';
 export function ActivityCalendar({
   habit,

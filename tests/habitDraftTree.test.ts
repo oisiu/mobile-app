@@ -115,6 +115,21 @@ it('emits reordered existing positions among new and attached nodes without inve
   expect(unchanged[0].index).toBeUndefined();
 });
 
+it('reserves the archived sibling slot after accounting for a staged deletion', () => {
+  const removed = { ...stored('removed'), parentId: 'root', sortOrder: 0 },
+    first = { ...stored('first'), parentId: 'root', sortOrder: 1 },
+    archived = { ...stored('archived'), parentId: 'root', sortOrder: 2, archivedAt: '2025-01-01' },
+    last = { ...stored('last'), parentId: 'root', sortOrder: 3 };
+  const updates: TreeDraftUpdate[] = [],
+    creates: TreeDraftCreate[] = [];
+  flatten([fromNode(first), fromNode(last), draft('new')], 'root', updates, creates, [removed, first, archived, last]);
+  expect(updates.map(({ id, index }) => ({ id, index }))).toEqual([
+    { id: 'first', index: 0 },
+    { id: 'last', index: 2 },
+  ]);
+  expect(creates[0].index).toBe(3);
+});
+
 it('validates nested thresholds without inheriting a parent threshold', () => {
   const valid = [{ ...draft('parent', [draft('child')]), calendarThreshold: 2 }];
   expect(invalidThresholds(valid, 'number')).toBe(false);

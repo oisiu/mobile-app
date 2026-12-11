@@ -1,6 +1,7 @@
 import { todayLocal } from '@/domain/entries';
 import { buildTree } from '@/domain/tree';
 import { useApp } from '@/features/AppProvider';
+import { habitRoutePath } from '@/features/habitRoutes';
 import { HiddenCategories } from '@/features/settings/HiddenCategories';
 import { usePrefetchRoutes, useResponsiveNavigation } from '@/features/useResponsiveNavigation';
 import { t } from '@/i18n';
@@ -35,7 +36,7 @@ export default function HomeScreen() {
     () => homeDayValues(visibleHabits, habits, entries, timeline.days),
     [visibleHabits, habits, entries, timeline.days],
   );
-  usePrefetchRoutes(visibleHabits.map(({ habit }) => `/insight/${habit.id}`));
+  usePrefetchRoutes(visibleHabits.map(({ habit }) => habitRoutePath('insight', habit.id)));
 
   const hiddenReveal = useHiddenCategoriesReveal(showSuccess);
 

@@ -1,5 +1,5 @@
 overrides:
-  '@react-native/metro-config': 0.88.1
+  '@react-native/metro-config': 0.88.2
   minimatch@10: 11.0.8
   postcss: 8.5.23
   react-dom: 19.3.0

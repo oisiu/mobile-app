@@ -15,25 +15,24 @@ import { ChildList } from './ChildList';
 import { HabitInputs } from './EditorFields';
 import { EditorScreen } from './EditorScreen';
 import { HabitVisibility } from './HabitVisibility';
-import { addNode, draftKey, dropNode, flatten, invalidThresholds, type DraftNode } from './draftTree';
+import {
+  addNode,
+  applyDraftThresholds,
+  defaultHabitEmoji,
+  draftKey,
+  dropNode,
+  flatten,
+  invalidThresholds,
+  newDraftNode,
+  type DraftNode,
+} from './draftTree';
 import type { EditorServices } from './editorTypes';
-
-const DEFAULT_EMOJI = '✨';
-
-const blankNode = (): DraftNode => ({
-  key: draftKey(),
-  name: '',
-  emoji: DEFAULT_EMOJI,
-  color: null,
-  calendarThreshold: null,
-  children: [],
-});
 
 export function NewHabitEditor({ c, repo, refresh, showSuccess }: EditorServices) {
   const [isHidden, setIsHidden] = useState(false),
     [hideFromOverview, setHideFromOverview] = useState(false),
     [name, setName] = useState(''),
-    [emoji, setEmoji] = useState(DEFAULT_EMOJI),
+    [emoji, setEmoji] = useState(defaultHabitEmoji),
     [type, setType] = useState<HabitType>('boolean'),
     [color, setColor] = useState<HabitColor | null>(null),
     [calendarThreshold, setCalendarThreshold] = useState<number | null>(null);
@@ -43,7 +42,7 @@ export function NewHabitEditor({ c, repo, refresh, showSuccess }: EditorServices
   const dirty =
     nodes.length > 0 ||
     name !== '' ||
-    emoji !== DEFAULT_EMOJI ||
+    emoji !== defaultHabitEmoji ||
     type !== 'boolean' ||
     color !== null ||
     hideFromOverview ||
@@ -52,12 +51,11 @@ export function NewHabitEditor({ c, repo, refresh, showSuccess }: EditorServices
   const allowLeave = useDraftGuard(dirty, mutation.pending);
 
   const add = (parentKey?: string) =>
-    setNodes(current => (parentKey ? addNode(current, parentKey, blankNode(), true) : [blankNode(), ...current]));
+    setNodes(current => (parentKey ? addNode(current, parentKey, newDraftNode(), true) : [newDraftNode(), ...current]));
   const remove = (node: DraftNode) => setNodes(current => dropNode(current, node.key));
   const changeType = (next: HabitType) => {
     if (next === type) return;
-    // Thresholds are type-specific, so they reset; names and sub-habits are kept.
-    setNodes(current => clearThresholds(current));
+    setNodes(current => applyDraftThresholds(current));
     setCalendarThreshold(null);
     setType(next);
   };
@@ -112,7 +110,7 @@ export function NewHabitEditor({ c, repo, refresh, showSuccess }: EditorServices
       <HabitInputs
         name={name}
         emoji={emoji}
-        color={color ?? null}
+        color={color}
         onName={setName}
         onEmoji={setEmoji}
         onColor={setColor}
@@ -138,6 +136,3 @@ export function NewHabitEditor({ c, repo, refresh, showSuccess }: EditorServices
     </EditorScreen>
   );
 }
-
-const clearThresholds = (nodes: DraftNode[]): DraftNode[] =>
-  nodes.map(node => ({ ...node, calendarThreshold: null, children: clearThresholds(node.children) }));

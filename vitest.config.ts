@@ -33,6 +33,7 @@ export default defineConfig({
         'src/features/home/HomeHeader.tsx',
         'src/features/home/HomeDateHeader.tsx',
         'src/features/insights/InsightDetailScreen.tsx',
+        'src/features/insights/detail/**/*.{ts,tsx}',
         'src/features/useResponsiveNavigation.ts',
         'src/utils/dates.ts',
         'src/features/insights/CalendarDialog.tsx',

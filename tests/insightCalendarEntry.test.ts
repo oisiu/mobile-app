@@ -89,4 +89,10 @@ describe('Insights Calendar editing', () => {
     expect(calendarInputValue(habit('number', 'number'), { date, unit: 'minutes', value: '2.5' })).toBe(2.5);
     expect(calendarInputValue(duration, { date, unit: 'minutes', value: '0' })).toBe(0);
   });
+  it('rejects positive fractional durations that would round to zero seconds', () => {
+    const duration = habit('duration', 'duration');
+    expect(calendarInputValue(duration, { date, unit: 'minutes', value: '0.0000000001' })).toBeNull();
+    expect(calendarInputValue(duration, { date, unit: 'minutes', value: '0.0000000000' })).toBe(0);
+    expect(calendarInputValue(duration, { date, unit: 'minutes', value: '0.01666666666666666' })).toBe(1);
+  });
 });

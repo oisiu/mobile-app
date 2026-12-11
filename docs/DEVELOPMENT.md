@@ -80,7 +80,7 @@ For local signing, align generated `android/app/build.gradle` version code with 
 Use compatible stable Expo/managed dependencies from manifest/lockfile. Coordinate SDK changes with `pnpm-workspace.yaml` native overrides; explicitly approve preview SDKs/React Native release candidates. Follow regeneration and [native testing](TESTING.md#native-checklist): JavaScript exports do not prove native compatibility.
 
 - Add managed/native packages with `pnpm expo install <package>`; development packages with `pnpm add -D <package>`.
-- Commit manifest/lockfile together; check native alignment with `pnpm expo install --check`.
+- Check native alignment with `pnpm expo install --check`. Apply Expo’s recommended versions with `pnpm expo install --fix`, rerun `pnpm run doctor`, and commit the manifest and lockfile together.
 - Upgrade React/test renderer and Vitest/coverage as exact-version pairs. `pnpm deps:check` verifies them within `pnpm verify`.
 - Preserve pnpm’s isolated layout; hoist only to resolve an observed issue.
 - Run [required gates](TESTING.md#required-gates), including after dependency changes.

@@ -10,7 +10,7 @@ import { habitDepths } from './habitDepths';
 import { ScrollView, TouchableOpacity } from 'react-native';
 import { s, type Palette } from './detailStyles';
 
-type FilterTarget = 'score' | 'history' | 'calendar' | 'streaks' | 'frequency';
+export type FilterTarget = 'score' | 'history' | 'calendar' | 'streaks' | 'frequency';
 type FilterModalProps = {
   anchor: PopoverAnchor | null;
   filter: FilterTarget | null;

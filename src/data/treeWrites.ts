@@ -165,7 +165,7 @@ async function applyUpdates(
     await db.runAsync(
       'UPDATE habits SET name=?,emoji=?,color=?,hide_from_overview=?,is_hidden=?,calendar_threshold=?,updated_at=? WHERE id=?',
       [
-        item.name.trim(),
+        item.name === saved?.name ? item.name : item.name.trim(),
         item.emoji,
         color,
         Number(item.hideFromOverview ?? saved?.hideFromOverview ?? false),
