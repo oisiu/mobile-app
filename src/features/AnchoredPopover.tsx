@@ -24,6 +24,8 @@ export function AnchoredPopover({
   maxHeight = 440,
   footer,
   fillHeight = false,
+  bottomSheet = false,
+  animationType = 'fade',
 }: {
   visible: boolean;
   onClose: () => void;
@@ -36,6 +38,8 @@ export function AnchoredPopover({
   maxHeight?: number;
   footer?: React.ReactNode;
   fillHeight?: boolean;
+  bottomSheet?: boolean;
+  animationType?: 'none' | 'fade';
 }) {
   const insets = useSafeAreaInsets(),
     window = useWindowDimensions(),
@@ -67,11 +71,13 @@ export function AnchoredPopover({
     insets.left + 12,
     Math.min(target.x + target.width - width, window.width - insets.right - width - 12),
   );
+  const sheetWidth = Math.min(560, window.width - insets.left - insets.right);
+  const sheetHeight = Math.max(0, Math.min(window.height * 0.85, height - insets.top - 12));
   return (
     <Modal
       transparent
       visible={visible}
-      animationType="fade"
+      animationType={animationType}
       statusBarTranslucent
       navigationBarTranslucent
       onShow={onShow}
@@ -79,7 +85,10 @@ export function AnchoredPopover({
     >
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+          <Pressable
+            style={bottomSheet ? [StyleSheet.absoluteFill, { backgroundColor: '#0005' }] : StyleSheet.absoluteFill}
+            onPress={onClose}
+          />
           <Pressable
             accessibilityViewIsModal
             onAccessibilityEscape={onEscape}
@@ -98,7 +107,22 @@ export function AnchoredPopover({
                 borderColor: c.line,
                 boxShadow: '0 6px 24px #0003',
               },
-              opensBelow ? { top: target.y + target.height + 8 } : { bottom: window.height - target.y + 8 },
+              bottomSheet
+                ? {
+                    left: insets.left + (window.width - insets.left - insets.right - sheetWidth) / 2,
+                    width: sheetWidth,
+                    bottom: window.height - height,
+                    height: sheetHeight,
+                    maxHeight: sheetHeight,
+                    borderRadius: 0,
+                    borderTopLeftRadius: 24,
+                    borderTopRightRadius: 24,
+                    padding: 18,
+                    paddingBottom: keyboardTop === null ? Math.max(insets.bottom, 16) : 12,
+                  }
+                : opensBelow
+                  ? { top: target.y + target.height + 8 }
+                  : { bottom: window.height - target.y + 8 },
             ]}
           >
             {children}

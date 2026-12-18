@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
-import { Ionicons } from '@expo/vector-icons';
+import type { ReactNode } from 'react';
 import { Pressable, TouchableOpacity, View } from 'react-native';
 import { s, type Palette } from './homeStyles';
 
@@ -11,8 +11,7 @@ type Props = {
   toggleHiddenCategories: () => void;
   tapTitle: () => void;
   goToToday: () => void;
-  pending: string | null;
-  push: (href: string) => void;
+  children: ReactNode;
 };
 export function HomeHeader({
   c,
@@ -21,8 +20,7 @@ export function HomeHeader({
   toggleHiddenCategories,
   tapTitle,
   goToToday,
-  pending,
-  push,
+  children,
 }: Props) {
   return (
     <View style={s.header}>
@@ -49,16 +47,7 @@ export function HomeHeader({
           <Text style={{ color: c.accent, fontSize: 13 }}>{t('today')}</Text>
         </TouchableOpacity>
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('add')}
-        disabled={pending !== null}
-        accessibilityState={{ disabled: pending !== null, busy: pending === '/habit' }}
-        onPress={() => push('/habit')}
-        style={({ pressed }) => [s.add, { backgroundColor: pressed ? c.soft : 'transparent' }]}
-      >
-        {({ pressed }) => <Ionicons name="add" size={20} color={pressed ? c.text : c.muted} />}
-      </Pressable>
+      {children}
     </View>
   );
 }

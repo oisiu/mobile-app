@@ -10,12 +10,15 @@ import { t } from '../../src/i18n';
 it('uses guarded navigation and exposes pending state when creating a habit from Home', async () => {
   state.app = { ...state.app, ready: true };
   const root = await render(<Home />);
-  await press(button(root, t('add')));
+  await press(button(root, t('homeActions')));
+  expect(button(root, t('reorderHabits'))).toBeUndefined();
+  expect(button(root, t('expandAll'))).toBeUndefined();
+  await press(button(root, t('addHabit')));
   expect(state.push).toHaveBeenCalledExactlyOnceWith('/habit');
   state.pending = '/habit';
   await act(async () => renderer.update(<Home />));
-  expect(button(root, t('add')).props.disabled).toBe(true);
-  expect(button(root, t('add')).props.accessibilityState).toEqual({ disabled: true, busy: true });
+  expect(button(root, t('homeActions')).props.disabled).toBe(true);
+  expect(button(root, t('homeActions')).props.accessibilityState).toMatchObject({ disabled: true, busy: true });
 });
 
 it('renders Home values for a fast historical swipe before scrolling ends and edits the visible date', async () => {

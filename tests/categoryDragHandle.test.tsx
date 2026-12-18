@@ -6,7 +6,10 @@ import { t } from '../src/i18n';
 
 vi.mock('react-native', () => ({
   View: 'View',
-  PanResponder: { create: (handlers: unknown) => ({ panHandlers: handlers }) },
+}));
+vi.mock('react-native-gesture-handler', () => ({
+  GestureDetector: 'GestureDetector',
+  usePanGesture: (config: unknown) => config,
 }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
 let renderer: ReactTestRenderer;
@@ -32,17 +35,17 @@ it('tracks a drag, commits on release, and cancels interrupted gestures', async 
       />,
     );
   });
-  const handle = renderer.root.findAllByType('View' as React.ElementType)[0];
-  expect(handle.props.onStartShouldSetPanResponder()).toBe(true);
-  handle.props.onPanResponderGrant();
-  handle.props.onPanResponderMove({}, { dy: 120 });
-  handle.props.onPanResponderRelease();
+  const { gesture } = renderer.root.findByType('GestureDetector' as React.ElementType).props;
+  expect(gesture.enabled).toBe(true);
+  gesture.onActivate();
+  gesture.onUpdate({ translationY: 120 });
+  gesture.onDeactivate({ canceled: false });
   expect(onStart).toHaveBeenCalledOnce();
   expect(onMove).toHaveBeenCalledWith(120);
   expect(onEnd).toHaveBeenCalledOnce();
-  handle.props.onPanResponderTerminate();
+  gesture.onDeactivate({ canceled: true });
   expect(onCancel).toHaveBeenCalledOnce();
-  expect(handle.props.onPanResponderTerminationRequest()).toBe(false);
+  expect(onEnd).toHaveBeenCalledOnce();
 });
 it('offers accessible movement in both directions and blocks gestures while saving', async () => {
   const onStep = vi.fn(),
@@ -65,7 +68,7 @@ it('offers accessible movement in both directions and blocks gestures while savi
   expect(onStep.mock.calls).toEqual([[1], [-1]]);
   await act(async () => renderer.update(<CategoryDragHandle {...props} disabled />));
   handle = renderer.root.findAllByType('View' as React.ElementType)[0];
-  expect(handle.props.onStartShouldSetPanResponder()).toBe(false);
+  expect(renderer.root.findByType('GestureDetector' as React.ElementType).props.gesture.enabled).toBe(false);
   handle.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } });
   expect(onStep).toHaveBeenCalledTimes(2);
 });

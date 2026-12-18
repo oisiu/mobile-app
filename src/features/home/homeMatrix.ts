@@ -1,17 +1,45 @@
 import { aggregateByDate, formatValue } from '@/domain/aggregation';
 import type { Entry, Habit, HabitNode } from '@/domain/types';
 
-export type HomeHabitItem = { habit: HabitNode; depth: number; groupEnd: boolean; rootId: string };
+export const homeRowHeight = 52;
+export const homeGroupGap = 6;
+
+export type HomeHabitItem = {
+  habit: HabitNode;
+  depth: number;
+  rootId: string;
+  groupEnd: boolean;
+  siblings: HabitNode[];
+  index: number;
+  top: number;
+  bottom: number;
+};
 
 export function visibleHomeHabits(roots: HabitNode[], expanded: Set<string>) {
   const result: HomeHabitItem[] = [];
-  const visit = (habit: HabitNode, depth: number, rootId: string) => {
-    result.push({ habit, depth, groupEnd: false, rootId });
-    if (expanded.has(habit.id)) habit.children.forEach(child => visit(child, depth + 1, rootId));
+  let top = 0;
+  const visit = (siblings: HabitNode[], index: number, depth: number, rootId: string) => {
+    const habit = siblings[index];
+    const item: HomeHabitItem = {
+      habit,
+      depth,
+      rootId,
+      groupEnd: false,
+      siblings,
+      index,
+      top,
+      bottom: top + homeRowHeight,
+    };
+    result.push(item);
+    top += homeRowHeight;
+    if (expanded.has(habit.id)) habit.children.forEach((_, i) => visit(habit.children, i, depth + 1, rootId));
+    // The entire visible subtree travels with this row.
+    item.bottom = top;
   };
-  for (const root of roots) {
-    visit(root, 0, root.id);
+  for (const [index, root] of roots.entries()) {
+    visit(roots, index, 0, root.id);
     result[result.length - 1].groupEnd = true;
+    top += homeGroupGap;
   }
   return result;
 }

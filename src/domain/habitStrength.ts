@@ -14,6 +14,11 @@ export function habitStrength(habit: Habit, habits: Habit[], entries: Entry[], b
   const active = [
     ...new Set(entries.filter(entry => leaves.has(entry.habitId) && entry.value > 0).map(entry => entry.localDate)),
   ].sort();
+  return strengthForDates(active, buckets);
+}
+
+/** Active dates must be unique and in chronological order. */
+export function strengthForDates(active: string[], buckets: TimeBucket[]): number[] {
   const dates = [...new Set(buckets.flatMap(bucket => [...bucket.dates]))].sort();
   const scores = new Map<string, number>();
   let score = 0,

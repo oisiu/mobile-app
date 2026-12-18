@@ -19,6 +19,7 @@ vi.mock('react-native-safe-area-context', () => ({
 }));
 vi.mock('react-native-gesture-handler', () => ({}));
 vi.mock('expo-router', () => ({
+  usePathname: () => '/',
   Stack: 'Stack',
   ThemeProvider: 'NavigationTheme',
   DefaultTheme: { dark: false, colors: { background: 'white' }, fonts: { regular: { fontFamily: 'System' } } },

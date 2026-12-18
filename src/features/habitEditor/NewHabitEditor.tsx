@@ -16,14 +16,13 @@ import { HabitInputs } from './EditorFields';
 import { EditorScreen } from './EditorScreen';
 import { HabitVisibility } from './HabitVisibility';
 import {
-  addNode,
   applyDraftThresholds,
   defaultHabitEmoji,
   draftKey,
   dropNode,
   flatten,
   invalidThresholds,
-  newDraftNode,
+  pendingAttachmentIds,
   type DraftNode,
 } from './draftTree';
 import type { EditorServices } from './editorTypes';
@@ -50,11 +49,10 @@ export function NewHabitEditor({ c, repo, refresh, showSuccess }: EditorServices
     calendarThreshold !== null;
   const allowLeave = useDraftGuard(dirty, mutation.pending);
 
-  const add = (parentKey?: string) =>
-    setNodes(current => (parentKey ? addNode(current, parentKey, newDraftNode(), true) : [newDraftNode(), ...current]));
   const remove = (node: DraftNode) => setNodes(current => dropNode(current, node.key));
   const changeType = (next: HabitType) => {
     if (next === type) return;
+    if (pendingAttachmentIds(nodes).length) return Alert.alert(t('attachmentTypeLock'));
     setNodes(current => applyDraftThresholds(current));
     setCalendarThreshold(null);
     setType(next);
@@ -79,7 +77,7 @@ export function NewHabitEditor({ c, repo, refresh, showSuccess }: EditorServices
       if (!repo) return;
       const updates: TreeDraftUpdate[] = [],
         creates: TreeDraftCreate[] = [];
-      flatten(nodes, rootKey, updates, creates);
+      const moves = flatten(nodes, rootKey, updates, creates);
       const error = validationError(creates);
       if (error) return Alert.alert(error);
       const input = {
@@ -93,7 +91,7 @@ export function NewHabitEditor({ c, repo, refresh, showSuccess }: EditorServices
         ...(isHidden ? { isHidden: true } : {}),
       };
       await mutation.run(
-        () => (nodes.length ? repo.createTree(input, updates, creates, [], rootKey) : repo.create(input)),
+        () => (nodes.length ? repo.createTree(input, updates, creates, moves, rootKey) : repo.create(input)),
         () => {
           allowLeave();
           showSuccess(t('habitCreated', { name: `${emoji} ${name.trim()}`.trim() }));
@@ -132,7 +130,7 @@ export function NewHabitEditor({ c, repo, refresh, showSuccess }: EditorServices
         onHiddenChange={setIsHidden}
         c={c}
       />
-      <ChildList type={type} nodes={nodes} setNodes={setNodes} onAdd={add} onRemove={remove} c={c} />
+      <ChildList rootName={name} type={type} nodes={nodes} setNodes={setNodes} onRemove={remove} c={c} />
     </EditorScreen>
   );
 }

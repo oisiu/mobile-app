@@ -227,6 +227,7 @@ it('shows root and child name counts near the limit without truncating the draft
   await act(async () => input(1).props.onChangeText('a'.repeat(20)));
   expect(counter(20)).toHaveLength(1);
   await act(async () => button(t('addChild')).props.onPress());
+  await act(async () => button(t('createNew')).props.onPress());
   expect(counter(0)).toHaveLength(0);
   await act(async () => input(3).props.onChangeText('a'.repeat(26)));
   expect(counter(26)).toHaveLength(1);
@@ -259,6 +260,7 @@ it('validates child names while retaining unchanged legacy names', async () => {
     mount(<HabitEditor />);
   });
   await act(async () => button(t('addChild')).props.onPress());
+  await act(async () => button(t('createNew')).props.onPress());
   await act(async () => input(3).props.onChangeText('b'.repeat(26)));
   await act(async () => button(t('save')).props.onPress());
   expect(mocks.alert).toHaveBeenLastCalledWith(t('habitNameTooLong', { limit: 25 }));

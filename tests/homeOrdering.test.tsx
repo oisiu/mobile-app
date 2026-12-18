@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { buildTree } from '../src/domain/tree';
 import type { Habit } from '../src/domain/types';
 import { visibleHomeHabits } from '../src/features/home/homeMatrix';
-import { useHomeOrdering } from '../src/features/home/useHomeOrdering';
+import { rowOffset, useHomeOrdering } from '../src/features/home/useHomeOrdering';
 
 const mocks = vi.hoisted(() => ({
   app: {} as Record<string, unknown>,
@@ -33,7 +33,7 @@ let ordering: ReturnType<typeof useHomeOrdering>;
 function Harness({ habits, expanded }: { habits: Habit[]; expanded: Set<string> }) {
   const tree = React.useMemo(() => buildTree(habits).filter(item => !item.isHidden), [habits]);
   const items = React.useMemo(() => visibleHomeHabits(tree, expanded), [tree, expanded]);
-  const current = useHomeOrdering(tree, items);
+  const current = useHomeOrdering(items);
   useLayoutEffect(() => {
     ordering = current;
   });
@@ -181,4 +181,41 @@ it('keeps distant drag destinations correct across many expanded categories', as
   expect(ordering.drag?.target).toBe(29);
   await act(async () => ordering.finishDrag());
   expect(mocks.move).toHaveBeenCalledWith('root0', null, 29);
+});
+
+it('bounds nested dragging to the current parent and moves the expanded subtree past archived siblings', async () => {
+  const habits = [
+    habit('root', 0),
+    habit('parent', 0, 'root'),
+    habit('first', 0, 'parent'),
+    habit('grandchild', 0, 'first'),
+    { ...habit('archived', 1, 'parent'), archivedAt: '2026-01-01' },
+    habit('last', 2, 'parent'),
+    habit('other', 1, 'root'),
+    habit('next', 1),
+  ];
+  const expanded = new Set(['root', 'parent', 'first']);
+  await setup(habits, expanded);
+  await act(async () => ordering.startDrag('first'));
+  await act(async () => ordering.moveDrag(1000));
+  const drag = ordering.drag!;
+  expect(drag.target).toBe(1);
+  expect(visibleHomeHabits(buildTree(habits), expanded).map(item => rowOffset(item, drag))).toEqual([
+    0, 0, 52, 52, -104, 0, 0,
+  ]);
+  await act(async () => ordering.finishDrag());
+  expect(mocks.move).toHaveBeenCalledExactlyOnceWith('first', 'parent', 2);
+});
+
+it('ignores single children and cancels an active reorder when the parent collapses', async () => {
+  const habits = [habit('a', 0), habit('b', 0, 'a'), habit('c', 0, 'b'), habit('d', 1, 'b')];
+  await setup(habits, new Set(['a', 'b']));
+  await act(async () => ordering.startDrag('b'));
+  expect(ordering.drag).toBeNull();
+  await act(async () => ordering.startDrag('d'));
+  await act(async () => ordering.moveDrag(-500));
+  expect(ordering.drag?.target).toBe(0);
+  await act(async () => renderer.update(<Harness habits={habits} expanded={new Set(['a'])} />));
+  await act(async () => ordering.finishDrag());
+  expect(mocks.move).not.toHaveBeenCalled();
 });

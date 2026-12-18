@@ -7,6 +7,7 @@ export const light = {
   onAccent: '#F3E8D7',
   soft: '#D0C3B4',
   line: '#CDBDAC',
+  positive: '#436C50',
   danger: '#9A504B',
   navigation: { home: '#280003', calendar: '#513336', insights: '#624347', settings: '#705043' },
 };
@@ -19,6 +20,7 @@ export const dark = {
   onAccent: '#261E20',
   soft: '#423639',
   line: '#59494B',
+  positive: '#9DCCA5',
   danger: '#ECA59C',
   navigation: { home: '#F3E8D7', calendar: '#E1CBB5', insights: '#D8BEC4', settings: '#C9B8AD' },
 };

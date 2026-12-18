@@ -179,6 +179,7 @@ it('keeps an invalid new-child draft open without treating validation as a commi
   });
   await act(async () => input(1).props.onChangeText('Root'));
   await act(async () => button(t('addChild')).props.onPress());
+  await act(async () => button(t('createNew')).props.onPress());
   await act(async () => button(t('save')).props.onPress());
   expect(mocks.alert).toHaveBeenLastCalledWith(t('nameRequired'));
   expect(mocks.createTree).not.toHaveBeenCalled();

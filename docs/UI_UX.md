@@ -13,7 +13,8 @@ Owns interaction and presentation rules that are not obvious from the running ap
 
 - Show five day columns, initially today into the past. Horizontal scrolling moves values while the header and habit labels stay fixed; older dates load as needed. A Today shortcut appears after scrolling into the past. Accessibility actions also navigate dates.
 - Indentation expresses hierarchy. Indentation, tint, and name-size reduction cap after four levels; value font sizes stay constant.
-- Habit identities open Insights; separate chevrons expand groups. Roots reorder by drag handle or accessibility actions, moving expanded descendants together. Failed saves retain the previous order.
+- The three-dot menu offers **Add habit**, **Reorder habits** when two or more roots or siblings are available, and **Expand all** when any visible branch is collapsed. When all branches are expanded, it offers **Collapse all** instead. Omit the expansion action when no visible habit has children.
+- Tap a habit name to open Insights or hold it to enter reorder mode. Separate chevrons expand groups. Reorder mode disables day editing and shows handles only on habits with visible siblings. If all reorderable siblings are collapsed, entering the mode expands the tree. Each drag stays within the current parent. Dragging or using accessibility actions moves expanded descendants together and saves automatically. Failed saves retain the previous order. **Done**, Android Back, or leaving Home exits reorder mode.
 - Boolean leaves and parents with only direct activity toggle immediately. A Boolean parent with active descendant records, or a number/duration parent with any descendant records (including zero), opens the branch day editor. Other number/duration cells use the shared entry form.
 - Touch and hold any day cell (or use its accessibility action) to review or move its records.
 
@@ -29,7 +30,10 @@ Apply [shared write recovery](#entry-editing-and-sheets). Stale source records r
 
 ## Habit editor
 
-- Descendant editing opens the root hierarchy; new sub-habits inherit its type. The plus button beside **Sub-habits** inserts a blank row above the existing ones. Each row has labeled icon buttons for adding inside it, moving its subtree among siblings, and deleting it. Everything stays a draft until Save.
+- Descendant editing opens the root hierarchy; new sub-habits inherit its type. The plus buttons beside **Sub-habits** and on each editable sub-habit row offer **Create new** for a blank row and **Add existing…** for a compatible habit from another branch. Both insert first under the selected parent, including an unsaved sub-habit.
+- The picker names the selected parent using its draft name. Both pickers show the habit name first, with its ancestor path on a separate line only for nested choices. Hidden branches are labeled. Nested picker headings and Insights detail titles show the ancestor path above the title. Both **Add existing…** and **Move to…** use a searchable bottom sheet for seven or more choices. Search stays above the list and the sheet resizes above the keyboard. It excludes the edited tree, archived branches, General, and branches overlapping pending moves. Saving moves each selected branch with its history and applies the destination’s visibility. Pending moves can be reordered or undone without deleting the source. Undo pending moves before changing type.
+- The sub-habit list and each branch open expanded. A chevron with the child count collapses or expands each group independently. Adding a child reveals it. Expansion stays local to the editor and never changes the draft.
+- Each editable row has labeled icon buttons to add a child, reorder the subtree among siblings, and delete it. Everything stays a draft until Save.
 - New and saved habits share the same three labeled type icons. Show conversion guidance when a change affects saved records. See [Moving a habit](#moving-a-habit) for changing a parent.
 - Names allow 1–25 Unicode code points after trimming; a counter appears within five characters of the limit. Emoji input accepts empty or one complete emoji, including flags, skin tones, keycaps, and joined sequences. Reject invalid input without truncating or discarding drafts; unchanged legacy names/emojis remain valid.
 - New roots default to Automatic color, which inherits the nearest ancestor or root default; children can override. The palette offers thirteen colors.
@@ -49,12 +53,13 @@ Save requires a localized warning naming category, branch/record counts, target 
 
 ### Moving a habit
 
-**Move to…** below the Insights charts changes the parent of the active habit shown on screen, at any depth.
+**Move to…** in the Insights detail header’s three-dot menu changes the parent of the active habit shown on screen, at any depth.
 
-- List **Top level** (unless already there) followed by compatible destinations with their full path: same type, active, outside the habit’s own branch, and not its current parent. Show search once the list is long.
-- Selecting a destination previews the old and new path and how many sub-habits and records move with it. **Move** stays disabled until then.
-- Moving is immediate, not a draft: it commits in one transaction, appends the habit after the destination’s existing sub-habits, refreshes, and shows a success message. Failures keep the sheet and selection.
-- The habit takes the destination’s visibility; root-only visibility flags are cleared when it leaves the top level.
+- List **Top level** (unless already there) followed by compatible destinations with their full path: same type, active, outside the habit’s own branch, and not its current parent. Count **Top level** toward the bottom sheet threshold.
+- Selecting a destination previews the old and new path and how many sub-habits and records move with it. **Move** stays disabled until then and becomes unavailable if the selected destination is no longer eligible.
+- Moving is immediate, not a draft: it commits in one transaction, appends the habit after the destination’s existing sub-habits, refreshes, and shows a success message. A failed write keeps the picker and selection. If the move succeeds but refresh fails, only **Try again** is available and retries the refresh alone.
+- Hidden destinations and their descendants are labeled. Selecting one previews the visibility change and a successful move returns Home. The habit takes the destination’s visibility; root-only visibility flags are cleared when it leaves the top level.
+- After a move, the success toast offers **Undo** for eight seconds or until another message replaces it. Undo restores the previous parent, sibling position and visibility. The action is hidden in the habit editor to protect drafts. Refresh retries never repeat the undo.
 
 ## Entry editing and sheets
 
@@ -78,19 +83,23 @@ Open all visible roots collapsed, including inactive ones. Only parent arrows to
 
 - Defaults to Month with shared Week/Month/Year navigation. Next stops at the current period; switching tabs resets there. Weeks start Monday; current periods end today; outside/future records are excluded.
 - The pie uses root active days, counting each branch once per date, so mixed types never sum quantities with seconds. Selected roots’ combined active days form the denominator. Omit zero sectors and explain empty periods.
-- A root grid in saved order shows emoji, name, and active/elapsed days, and opens detail. Inactive roots stay at 0%.
+- Above the charts, the summary counts unique positive activity dates across overview roots and averages their consistency scores at the end of the selected period (today for current periods). Compact habit rows in saved order show emoji, name, progress and active/elapsed days. Tap anywhere on a row to open detail.
+- The summary and habit rows compare active days over the same number of days from the start of both periods, capped by elapsed days and the shorter period. Divide the difference by the previous active days. Show increases in green with an up arrow and decreases in muted red with a down arrow. The summary shows neutral 0% when unchanged and a dash when the previous count is zero. Rows omit both cases and keep a full-width progress bar. These cards are independent of chart filters.
+- The information button toggles inline help. **Today** appears when browsing older periods and returns to the current period without changing the selected scale.
 - Consistency compares root strength curves; History stacks root active-day counts with a combined total above each nonzero bar. When totals need more room, History scrolls horizontally with a fixed value axis.
 - Pie, Consistency, and History each have an independent one/several/all-root filter: default all, at least one retained, reset to all if selected roots disappear. Period navigation does not change selections.
 - Tapping a sector, curve, segment, or legend highlights that category in that chart only; tap again to clear. Highlights never change filters/values.
 
 ### Detail
 
-The header holds Back, the habit title, and Edit. Opening detail immediately exposes accessible progress and rejects repeated taps. Sections appear in this order:
+The header holds Back, the habit title, and a three-dot menu with **Edit habit** and, for eligible habits, **Move to…**. Opening detail immediately exposes accessible progress and rejects repeated taps. Sections appear in this order:
 
 | Section | Behavior |
 | --- | --- |
+| Summary | Current and best streaks in days, active days this month over elapsed days, and the monthly total in Quantity or Duration mode. An unfinished day keeps yesterday’s streak until the day ends. |
 | Consistency | Habit strength from 0–100%, rising with activity and decaying on missed days. |
 | Calendar | Activity timeline whose day boxes open a larger calendar for day editing. |
+| Sub-habits | Direct active children in saved order with the same monthly counts, percentage trends and bars as the overview. Tap a row to open its details. Omit this card for leaves. |
 | History | One stacked bar per period. Records belong to the deepest selected habit; parents retain only contributions not assigned to selected descendants. Boolean dates count once, split equally among active selected segments. |
 | Best streaks | Up to five longest active-date ranges across all recorded history through today. |
 | Frequency | Weekday activity across all recorded history, grouped into monthly columns. |
@@ -107,13 +116,13 @@ The header holds Back, the habit title, and Edit. Opening detail immediately exp
 
 Consistency starts at zero and counts positive branch activity once per day for every type, including direct/archived descendants. Exponential smoothing has a thirteen-day half-life: thirteen active days reach 50% from zero; thirteen missed days halve the score. Scores carry across periods without targets/schedules.
 
-Points show daily strength or elapsed daily averages for Monday–Sunday weeks, natural months, quarters, and years. Dots have no readout; values remain accessible.
+Points show daily strength or elapsed daily averages for Monday–Sunday weeks, natural months, quarters, and years. Tap a point or its column to show the date or elapsed range and the selected habits’ scores. Tap again or scroll the timeline to dismiss. Values remain accessible.
 
 Above the plot, show the opened habit’s current strength, signed percentage-point changes since 30/365 days ago, and total unique active dates. Summaries stay anchored to today while browsing/comparing.
 
 ### Detail Calendar
 
-- Start at the current month’s end, completing its final week through Sunday with disabled future boxes.
+- The compact timeline ends with the current Monday–Sunday week and adds a column each Monday. The enlarged calendar runs through the final week of the current month. Future dates cannot be edited.
 - Combine selected branches’ activity. Explicit active descendant colors take priority over parent fallback; simultaneous colors form sectors. Deduplicate overlapping branches and identical colors.
 - Any compact box opens the enlarged calendar centered on the tapped week without mutating data. Future boxes may open the dialog but cannot be edited.
 - The enlarged calendar opens with numbered day boxes and month labels. Activity fills fade in once ready, and editing is disabled until then.
@@ -136,7 +145,7 @@ Group More into Appearance, Data, and Help & about.
 
 ## Category visibility
 
-Root-only **Hide from overview** defaults off. It excludes roots from the overview grid/charts/filters while preserving Home and individual analysis.
+Root-only **Hide from overview** defaults off. It excludes roots from the overview summary, progress rows, charts and filters while preserving Home and individual analysis.
 
 Independent root-only **Hide completely** also defaults off. It excludes the whole branch from Home, all analysis/filter views, and Calendar cells/day sheets. Direct hidden Insight routes show unavailable unless opened from Home’s revealed list; that detail view adds only the opened hidden branch and changes no stored visibility. Records stay stored/exportable; archive rules still apply.
 

@@ -7,7 +7,10 @@ import { buildCalendarTimeline, initialCalendarWeek } from './calendarTimeline';
 export function useCalendarNavigation(today: string, cellSize: number, initialDate?: string) {
   const step = cellSize + 3;
   const [firstMonth, setFirstMonth] = useState(() => addMonths((initialDate ?? today).slice(0, 7), -5));
-  const timeline = useMemo(() => buildCalendarTimeline(firstMonth, today), [firstMonth, today]);
+  const timeline = useMemo(
+    () => buildCalendarTimeline(firstMonth, today, initialDate !== undefined),
+    [firstMonth, today, initialDate],
+  );
   const { start, dates, weeks } = timeline;
   const [initialWeek] = useState(() => initialCalendarWeek(dates, initialDate ?? today));
   const scroll = useRef<FlatList<string[]>>(null);

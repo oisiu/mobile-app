@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import 'react-native-gesture-handler';
 import { useEffect, useState } from 'react';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
@@ -19,9 +19,10 @@ import { AppProvider, SuccessToast, useApp } from '@/features/AppProvider';
 void SplashScreen.preventAutoHideAsync();
 
 function Shell() {
+  const path = usePathname();
   const insets = useSafeAreaInsets(),
     [recovering, setRecovering] = useState(false);
-  const { ready, error, retryStartup, themeReady, resolvedTheme, palette: c } = useApp();
+  const { toast, ready, error, retryStartup, themeReady, resolvedTheme, palette: c } = useApp();
   useEffect(() => {
     if (themeReady) void SystemUI.setBackgroundColorAsync(c.bg);
   }, [themeReady, c.bg]);
@@ -83,7 +84,7 @@ function Shell() {
               }}
             />
             <AppBar />
-            <SuccessToast />
+            {!(toast?.undo && (path === '/habit' || path.startsWith('/habit/'))) && <SuccessToast />}
           </>
         )}
       </View>

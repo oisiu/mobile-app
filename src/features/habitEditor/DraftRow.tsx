@@ -1,7 +1,9 @@
 import type { HabitType } from '@/domain/types';
 import { CalendarThresholdInput } from '@/features/CalendarThresholdInput';
-import { View } from 'react-native';
-import { ChildRowActions } from './ChildActions';
+import { formatMoveSummary, t } from '@/i18n';
+import { Text } from '@/theme/Typography';
+import { type GestureResponderEvent, View } from 'react-native';
+import { ChildRowActions, BranchToggle } from './ChildActions';
 import { HabitInputs } from './EditorFields';
 import type { DraftNode, DraftPatch } from './draftTree';
 import { s } from './editorStyles';
@@ -11,11 +13,14 @@ type DraftRowProps = {
   type: HabitType;
   node: DraftNode;
   depth: number;
+  ancestors: string;
+  collapsed: ReadonlySet<string | null>;
+  onToggle: (key: string) => void;
   siblingIndex: number;
   siblingCount: number;
   c: Palette;
   onChange: (key: string, patch: DraftPatch) => void;
-  onAdd: (key: string) => void;
+  onAdd: (event: GestureResponderEvent, parent: DraftNode, ancestors: string) => void;
   onRemove: (node: DraftNode) => void;
   onReorder: (key: string, direction: -1 | 1) => void;
 };
@@ -26,6 +31,9 @@ const INDENT = 14;
 export function DraftRow({
   node,
   depth,
+  ancestors,
+  collapsed,
+  onToggle,
   siblingIndex,
   siblingCount,
   c,
@@ -36,52 +44,88 @@ export function DraftRow({
   onReorder,
 }: DraftRowProps) {
   // Rows nest inside their parent's view, so each level adds one step until the cap.
+  const folded = collapsed.has(node.key);
   const indent = depth > 0 && depth <= MAX_INDENT_LEVELS ? INDENT : 0;
   return (
     <View style={{ marginLeft: indent }}>
       <View style={[s.childCard, depth > 0 && { borderLeftWidth: 2, borderLeftColor: c.line, paddingLeft: 10 }]}>
-        <HabitInputs
-          name={node.name}
-          emoji={node.emoji}
-          color={node.color ?? null}
-          onName={name => onChange(node.key, { name })}
-          onEmoji={emoji => onChange(node.key, { emoji })}
-          onColor={color => onChange(node.key, { color })}
-          c={c}
-        />
-        <CalendarThresholdInput
-          key={type}
-          type={type}
-          value={node.calendarThreshold}
-          onChange={calendarThreshold => onChange(node.key, { calendarThreshold })}
-          c={c}
-          name={node.name}
-        />
+        {node.attachment ? (
+          <View style={{ backgroundColor: c.soft, borderRadius: 12, padding: 12, gap: 4 }}>
+            <Text style={{ color: c.text, fontWeight: '600' }}>
+              {node.emoji} {node.attachment.path}
+            </Text>
+            <Text style={{ color: c.muted, fontSize: 13 }}>{t('pendingMove')}</Text>
+            <Text style={{ color: c.muted, fontSize: 13 }}>{formatMoveSummary(node.attachment.summary)}</Text>
+          </View>
+        ) : (
+          <>
+            <HabitInputs
+              name={node.name}
+              emoji={node.emoji}
+              color={node.color ?? null}
+              onName={name => onChange(node.key, { name })}
+              onEmoji={emoji => onChange(node.key, { emoji })}
+              onColor={color => onChange(node.key, { color })}
+              c={c}
+            />
+            <CalendarThresholdInput
+              key={type}
+              type={type}
+              value={node.calendarThreshold}
+              onChange={calendarThreshold => onChange(node.key, { calendarThreshold })}
+              c={c}
+              name={node.name}
+            />
+          </>
+        )}
         <ChildRowActions
           name={node.name}
           siblingIndex={siblingIndex}
           siblingCount={siblingCount}
-          onAdd={() => onAdd(node.key)}
+          onAdd={node.attachment ? undefined : event => onAdd(event, node, ancestors)}
           onReorder={direction => onReorder(node.key, direction)}
           onRemove={() => onRemove(node)}
           c={c}
-        />
+        >
+          {node.children.length > 0 && (
+            <View style={{ marginRight: 'auto' }}>
+              <BranchToggle
+                name={node.name}
+                count={node.children.length}
+                c={c}
+                collapsed={folded}
+                onPress={() => onToggle(node.key)}
+              />
+            </View>
+          )}
+        </ChildRowActions>
       </View>
-      {node.children.map((child, index) => (
-        <DraftRow
-          type={type}
-          key={child.key}
-          node={child}
-          depth={depth + 1}
-          siblingIndex={index}
-          siblingCount={node.children.length}
-          c={c}
-          onChange={onChange}
-          onAdd={onAdd}
-          onRemove={onRemove}
-          onReorder={onReorder}
-        />
-      ))}
+      {node.children.length > 0 && (
+        <View
+          style={folded && { display: 'none' }}
+          accessibilityElementsHidden={folded}
+          importantForAccessibility={folded ? 'no-hide-descendants' : 'auto'}
+        >
+          {node.children.map((child, index) => (
+            <DraftRow
+              type={type}
+              key={child.key}
+              node={child}
+              depth={depth + 1}
+              ancestors={ancestors + ' / ' + (node.name.trim() || t('unnamedHabit'))}
+              collapsed={collapsed}
+              onToggle={onToggle}
+              siblingIndex={index}
+              siblingCount={node.children.length}
+              c={c}
+              onChange={onChange}
+              onAdd={onAdd}
+              onRemove={onRemove}
+              onReorder={onReorder}
+            />
+          ))}
+        </View>
+      )}
     </View>
   );
 }

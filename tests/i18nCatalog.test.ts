@@ -30,3 +30,22 @@ it.each(['en-US', 'es-ES', 'fr-FR'])(
     expect(t('habitNameCount')).toContain('{count}');
   },
 );
+
+it.each([
+  ['en-US', 0, 1, '0 sub-habits and 1 record move with it.'],
+  ['en-US', 1, 2, '1 sub-habit and 2 records move with it.'],
+  ['en-US', 1, 1, '1 sub-habit and 1 record move with it.'],
+  ['en-US', 2, 0, '2 sub-habits and 0 records move with it.'],
+  ['es-ES', 0, 1, 'También se mueven 0 subhábitos y 1 registro.'],
+  ['es-ES', 1, 2, 'También se mueven 1 subhábito y 2 registros.'],
+  ['es-ES', 1, 1, 'También se mueven 1 subhábito y 1 registro.'],
+  ['es-ES', 2, 0, 'También se mueven 2 subhábitos y 0 registros.'],
+] as const)(
+  'formats move counts independently in %s with %i children and %i records',
+  async (locale, habits, records, expected) => {
+    const options = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ ...options, locale });
+    const { formatMoveSummary } = await import('../src/i18n');
+    expect(formatMoveSummary({ habits, records })).toBe(expected);
+  },
+);

@@ -22,6 +22,8 @@ const state = vi.hoisted(() => ({
   dismissTo: vi.fn(),
 }));
 
+vi.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: 'GestureRoot' }));
+
 vi.mock('expo-haptics', () => ({
   impactAsync: vi.fn().mockResolvedValue(undefined),
   ImpactFeedbackStyle: { Light: 'Light' },
@@ -47,6 +49,7 @@ vi.mock('react-native', () => ({
     },
     dismiss: vi.fn(),
   },
+  BackHandler: { addEventListener: vi.fn(() => ({ remove: vi.fn() })) },
   Platform: { OS: 'ios' },
   Alert: { alert: state.alert },
   AccessibilityInfo: { isReduceMotionEnabled: async () => true, addEventListener: () => ({ remove: vi.fn() }) },

@@ -166,7 +166,10 @@ it('uses the chosen habit color for overview bars and score series', async () =>
     overview.findAll(
       node =>
         node.type === ('View' as React.ElementType) &&
-        node.props.style?.backgroundColor === habitAccentPalette.purple + '3A',
+        Array.isArray(node.props.style) &&
+        node.props.style.some(
+          (style: { backgroundColor?: string }) => style?.backgroundColor === habitAccentPalette.purple,
+        ),
     ),
   ).not.toHaveLength(0);
   await act(async () => renderer.unmount());
