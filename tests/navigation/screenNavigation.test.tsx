@@ -35,21 +35,27 @@ it('keeps the detail Back action available and shows pending edit navigation in 
   const root = await render(<InsightDetailScreen />);
   const back = button(root, t('back'));
   const editLabel = `${t('edit')} ${habit.name}`;
-  const edit = button(root, editLabel);
+  const actionsLabel = t('habitActions', { name: habit.name });
+  const menu = button(root, actionsLabel);
   expect(back.props.children({ pressed: true }).props.color).toBe(light.text);
   expect(back.props.children({ pressed: false }).props.color).toBe(light.muted);
-  expect(edit.props.children({ pressed: true }).props).toMatchObject({ name: 'pencil-outline', color: light.text });
-  expect(edit.props.children({ pressed: false }).props.color).toBe(light.muted);
-  for (const control of [back, edit]) {
+  expect(menu.props.children({ pressed: true }).props).toMatchObject({
+    name: 'ellipsis-horizontal',
+    color: light.text,
+  });
+  expect(menu.props.children({ pressed: false }).props.color).toBe(light.muted);
+  for (const control of [back, menu]) {
     expect(control.props.style({ pressed: true })[1].backgroundColor).toBe(light.soft);
     expect(control.props.style({ pressed: false })[1].backgroundColor).toBe('transparent');
   }
-  await press(edit);
+  await press(menu);
+  await press(button(root, editLabel));
+  expect(button(root, editLabel)).toBeUndefined();
   expect(state.push).toHaveBeenCalledExactlyOnceWith('/habit/habit');
   state.pending = '/habit/habit';
   await act(async () => renderer.update(<InsightDetailScreen />));
-  const pendingEdit = button(renderer.root, editLabel);
-  expect(pendingEdit.props.accessibilityState).toEqual({ busy: true, disabled: true });
+  const pendingEdit = button(renderer.root, actionsLabel);
+  expect(pendingEdit.props.accessibilityState).toEqual({ busy: true, disabled: true, expanded: false });
   expect(pendingEdit.props.children({ pressed: false }).type).toBe('ActivityIndicator');
   await press(button(renderer.root, t('back')));
   expect(state.back).toHaveBeenCalledOnce();
@@ -92,6 +98,7 @@ it('opens an imported habit with URL separators in its ID from Home and Insights
   expect(state.push).toHaveBeenLastCalledWith('/insight/notes%252Freading%253Fweek%25231');
   state.detailId = imported.id;
   await act(async () => renderer.update(<InsightDetailScreen />));
+  await press(button(renderer.root, t('habitActions', { name: imported.name })));
   await press(button(renderer.root, t('edit') + ' Reading'));
   expect(state.push).toHaveBeenLastCalledWith('/habit/notes%252Freading%253Fweek%25231');
 });

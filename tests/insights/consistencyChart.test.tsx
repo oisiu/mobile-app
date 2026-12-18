@@ -293,3 +293,30 @@ it('does not start the draw after unmount while its motion preference is pending
   await act(async () => resolveMotion(false));
   expect(timing).not.toHaveBeenCalled();
 });
+
+it('shows a selected range and its scores and clears the readout on repeated taps or scrolling', async () => {
+  const dates = ['2026-09-01', '2026-09-02'];
+  const root = await render(
+    <StrengthChart
+      habit={habit}
+      selected={[{ habit, color: light.accent }]}
+      habits={[habit]}
+      entries={[]}
+      today={state.today}
+      buckets={[{ key: dates[0], label: 'Sep', dates: new Set(dates) }]}
+      bucketSize="month"
+      c={light}
+      timeline
+    />,
+  );
+  const tap = () => act(async () => root.findByType('Rect' as React.ElementType).props.onPress());
+  const readout = () => root.findAllByType('Text' as React.ElementType).map(node => node.props.children);
+  await tap();
+  expect(readout()).toContain('Reading · 0%');
+  expect(readout().some(label => String(label).includes(' – '))).toBe(true);
+  await tap();
+  expect(readout()).not.toContain('Reading · 0%');
+  await tap();
+  await act(async () => root.findByType('ScrollView' as React.ElementType).props.onScrollBeginDrag());
+  expect(readout()).not.toContain('Reading · 0%');
+});

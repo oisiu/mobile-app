@@ -1,5 +1,13 @@
-export function habitRoutePath(route: 'habit' | 'insight', id: string) {
+function habitRouteParam(id: string) {
   const segment = encodeURIComponent(id).replace(/[.()]/g, character => '%' + character.charCodeAt(0).toString(16));
-  // Expo Router decodes path parameters while matching and again in useLocalSearchParams.
-  return `/${route}/${encodeURIComponent(segment)}`;
+  // The router parses both path and query values before useLocalSearchParams decodes them again.
+  return encodeURIComponent(segment);
+}
+
+export function revealedBranchQuery(rootId: string) {
+  return '?revealHidden=1&revealedRoot=' + habitRouteParam(rootId);
+}
+
+export function habitRoutePath(route: 'habit' | 'insight', id: string) {
+  return `/${route}/${habitRouteParam(id)}`;
 }

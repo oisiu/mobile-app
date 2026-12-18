@@ -4,6 +4,7 @@ type AggregationIndex = {
   habitById: Map<string, Habit>;
   leafIds: (habitId: string) => string[];
   value: (habitId: string, date: string) => number;
+  activeDates: (habitId: string) => ReadonlySet<string> | undefined;
   active: (habitId: string, date: string) => boolean;
   has: (habitId: string, date: string) => boolean;
 };
@@ -62,6 +63,7 @@ export function aggregationIndex(habits: Habit[], entries: Entry[]): Aggregation
     habitById,
     leafIds,
     value: (habitId: string, date: string) => values.get(habitId)?.get(date) ?? 0,
+    activeDates: (habitId: string) => activeValues.get(habitId),
     active: (habitId: string, date: string) => activeValues.get(habitId)?.has(date) ?? false,
     has: (habitId: string, date: string) => values.get(habitId)?.has(date) ?? false,
   };

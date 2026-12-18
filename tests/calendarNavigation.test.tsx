@@ -8,17 +8,25 @@ vi.mock('react-native', () => ({}));
 let renderer: ReactTestRenderer;
 let navigation: ReturnType<typeof useCalendarNavigation>;
 const scrollToOffset = vi.fn();
-function Harness({ cellSize, initialDate }: { cellSize: number; initialDate?: string }) {
-  const current = useCalendarNavigation('2026-09-08', cellSize, initialDate);
+function Harness({
+  cellSize,
+  initialDate,
+  today = '2026-09-08',
+}: {
+  cellSize: number;
+  initialDate?: string;
+  today?: string;
+}) {
+  const current = useCalendarNavigation(today, cellSize, initialDate);
   useLayoutEffect(() => {
     navigation = current;
   });
   return null;
 }
-async function setup(cellSize = 18, initialDate?: string) {
+async function setup(cellSize = 18, initialDate?: string, today?: string) {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   await act(async () => {
-    renderer = create(<Harness cellSize={cellSize} initialDate={initialDate} />);
+    renderer = create(<Harness cellSize={cellSize} initialDate={initialDate} today={today} />);
   });
   navigation.scroll.current = { scrollToOffset } as unknown as NonNullable<typeof navigation.scroll.current>;
 }
@@ -166,4 +174,18 @@ it('treats negative native overscroll as the beginning of history', async () => 
   navigation.onScroll(-40);
   await act(async () => navigation.loadEarlier());
   expect(navigation.start < start).toBe(true);
+});
+
+it.each([true, false])('follows Monday only when already at the latest week (at end %s)', async atEnd => {
+  await setup(18, undefined, '2026-09-13');
+  initialize();
+  const oldWidth = contentWidth();
+  navigation.onScroll(oldWidth - 350 - (atEnd ? 0 : 21));
+  scrollToOffset.mockClear();
+  await act(async () => renderer.update(<Harness cellSize={18} today="2026-09-14" />));
+  expect(contentWidth()).toBe(oldWidth + 21);
+  navigation.onContentSizeChange(contentWidth());
+  navigation.onContentSizeChange(contentWidth());
+  expect(scrollToOffset).toHaveBeenCalledTimes(atEnd ? 1 : 0);
+  if (atEnd) expect(scrollToOffset).toHaveBeenCalledWith({ offset: contentWidth() - 350, animated: false });
 });

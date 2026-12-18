@@ -1,6 +1,6 @@
 import { Entry, Habit } from './types';
 
-export function visibleHabitSnapshot(habits: Habit[], entries: Entry[], revealedRootId?: string) {
+export function hiddenBranchIds(habits: Habit[], revealedRootId?: string) {
   const revealedRoot =
     revealedRootId === undefined
       ? undefined
@@ -10,7 +10,7 @@ export function visibleHabitSnapshot(habits: Habit[], entries: Entry[], revealed
   const hidden = new Set(
     habits.filter(habit => habit.isHidden && habit.id !== revealedRoot?.id).map(habit => habit.id),
   );
-  if (!hidden.size) return { habits, entries };
+  if (!hidden.size) return hidden;
   const children = new Map<string, string[]>();
   for (const habit of habits)
     if (habit.parentId) {
@@ -25,6 +25,12 @@ export function visibleHabitSnapshot(habits: Habit[], entries: Entry[], revealed
         hidden.add(id);
         pending.push(id);
       }
+  return hidden;
+}
+
+export function visibleHabitSnapshot(habits: Habit[], entries: Entry[], revealedRootId?: string) {
+  const hidden = hiddenBranchIds(habits, revealedRootId);
+  if (!hidden.size) return { habits, entries };
   return {
     habits: habits.filter(habit => !hidden.has(habit.id)),
     entries: entries.filter(entry => !hidden.has(entry.habitId)),

@@ -83,3 +83,49 @@ it('validates a new child against the parent state inside its transaction', asyn
   expect(await repo.habits()).toEqual([{ ...h('root'), archivedAt: now }]);
   expect(await repo.entries()).toEqual([e('record', 'root')]);
 });
+
+it('undo restores the original position, visibility and direct records of both habits', async () => {
+  const { repo } = await setup();
+  await repo.import(
+    doc(
+      [h('first'), { ...h('source', null, 1), isHidden: true, hideFromOverview: true }, h('target', null, 2)],
+      [e('one', 'source'), e('two', 'target')],
+    ),
+  );
+  const undo = await repo.move('source', 'target', Number.MAX_SAFE_INTEGER);
+  await undo();
+  const saved = await repo.export();
+  expect(saved.habits).toHaveLength(3);
+  expect(saved.habits.find(item => item.id === 'source')).toMatchObject({
+    parentId: null,
+    sortOrder: 1,
+    isHidden: true,
+    hideFromOverview: true,
+  });
+  expect(saved.entries).toEqual(expect.arrayContaining([e('one', 'source'), e('two', 'target')]));
+  expect(() => validateImport(saved)).not.toThrow();
+});
+
+it('undo refuses to overwrite a later move', async () => {
+  const { repo } = await setup();
+  await repo.import(doc([h('source'), h('target', null, 1), h('other', null, 2)]));
+  const undo = await repo.move('source', 'target', 0);
+  await repo.move('source', 'other', 0);
+  const before = await repo.export();
+  await expect(undo()).rejects.toThrow('Habit changed');
+  expect(await repo.habits()).toEqual(before.habits);
+});
+
+it('rejects a stale move from an archived branch even if only its ancestor was archived', async () => {
+  const { repo } = await setup();
+  await repo.import(
+    doc(
+      [{ ...h('old'), archivedAt: now }, h('general', 'old', -1, true), h('child', 'old'), h('target', null, 1)],
+      [e('record', 'child')],
+    ),
+  );
+  const before = await repo.export();
+  await expect(repo.move('child', 'target', 0)).rejects.toThrow();
+  expect(await repo.habits()).toEqual(before.habits);
+  expect(await repo.entries()).toEqual(before.entries);
+});

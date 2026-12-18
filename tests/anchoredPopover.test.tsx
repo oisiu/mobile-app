@@ -175,3 +175,13 @@ it('opens from measured native controls and safely handles missing measurement A
   openPopover({ currentTarget: {} } as Parameters<typeof openPopover>[0], opened);
   expect(opened).toHaveBeenLastCalledWith(null);
 });
+
+it('docks the long picker above the keyboard and respects screen insets', async () => {
+  await render({ bottomSheet: true });
+  expect(bounds()).toMatchObject({ bottom: 0, left: 0, width: 390 });
+  await act(async () => native.listeners.get('keyboardDidShow')!({ endCoordinates: { screenY: 420 } }));
+  expect(bounds().bottom).toBe(844 - 420);
+  expect(bounds().height).toBe(420 - native.insets.top - 12);
+  await act(async () => native.listeners.get('keyboardDidHide')!({ endCoordinates: { screenY: 844 } }));
+  expect(bounds().bottom).toBe(0);
+});

@@ -1,12 +1,14 @@
 import type { TreeDraftCreate, TreeDraftUpdate } from '@/data/repository';
 import { isValidCalendarThreshold } from '@/domain/calendarThreshold';
 import { archivedBranchIds } from '@/domain/tree';
+import type { TreeAttachment } from '@/domain/treeAttachments';
 import type { Habit, HabitNode, HabitType } from '@/domain/types';
 import { makeId } from '@/utils/id';
 
 export type DraftNode = {
   key: string;
   id?: string;
+  attachment?: { expectedParentId: string | null; path: string; summary: { habits: number; records: number } };
   name: string;
   emoji: string;
   color: Habit['color'];
@@ -48,6 +50,10 @@ export const changeNode = (items: DraftNode[], key: string, patch: DraftPatch): 
   items.map(item =>
     item.key === key ? { ...item, ...patch } : { ...item, children: changeNode(item.children, key, patch) },
   );
+export function pendingAttachmentIds(nodes: DraftNode[]): string[] {
+  return nodes.flatMap(node => (node.attachment ? [node.key] : pendingAttachmentIds(node.children)));
+}
+
 export const invalidThresholds = (nodes: DraftNode[], type: HabitType): boolean =>
   nodes.some(node => !isValidCalendarThreshold(type, node.calendarThreshold) || invalidThresholds(node.children, type));
 export const addNode = (items: DraftNode[], parentKey: string, node: DraftNode, first = false): DraftNode[] =>
@@ -85,6 +91,7 @@ export function flatten(
   creates: TreeDraftCreate[],
   habits: Habit[] = [],
 ) {
+  const moves: TreeAttachment[] = [];
   const originalByParent = new Map<string, Habit[]>();
   const archived = archivedBranchIds(habits);
   for (const habit of habits) {
@@ -116,10 +123,20 @@ export function flatten(
         color: item.color,
         calendarThreshold: item.calendarThreshold,
       };
+      if (item.attachment) {
+        moves.push({
+          id: item.key,
+          expectedParentId: item.attachment.expectedParentId,
+          parentKey: parent,
+          index: position,
+        });
+        continue;
+      }
       if (item.id) updates.push({ id: item.id, ...fields, ...(positionExisting ? { index: position } : {}) });
       else creates.push({ key: item.key, parentKey: parent, index: position, ...fields });
       visit(item.children, item.key);
     }
   };
   visit(items, parentKey);
+  return moves;
 }

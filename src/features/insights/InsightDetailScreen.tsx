@@ -1,10 +1,10 @@
+import { ancestorPath } from '@/domain/moveDestinations';
 import { booleanAnalysis } from '@/domain/booleanAnalysis';
-import { todayLocal } from '@/domain/entries';
+import { useLocalToday } from './useLocalToday';
 import { visibleHabitSnapshot } from '@/domain/habitVisibility';
 import type { PopoverAnchor } from '@/features/AnchoredPopover';
 import { useApp } from '@/features/AppProvider';
-import { habitRoutePath } from '@/features/habitRoutes';
-import { MoveHabitButton } from '@/features/MoveHabitButton';
+import { habitRoutePath, revealedBranchQuery } from '@/features/habitRoutes';
 import { usePrefetchRoutes, useResponsiveNavigation } from '@/features/useResponsiveNavigation';
 import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
@@ -17,6 +17,9 @@ import { CalendarDialog } from './CalendarDialog';
 import { DeferredCardSkeleton } from './DetailSkeletons';
 import { Frequency, Streaks } from './DetailStatistics';
 import { FilterModal, selectionLabel, type FilterTarget } from './HabitFilter';
+import { detailProgress } from '@/domain/habitProgress';
+import { DetailSummary } from './detail/DetailSummary';
+import { ProgressRows } from './OverviewProgress';
 import { DetailHeader } from './detail/DetailHeader';
 import { ConsistencyCard, HistoryCard } from './detail/DetailTimelines';
 import { useDetailSectionReadiness } from './detail/useDetailSectionReadiness';
@@ -26,14 +29,18 @@ import { useChartEntrance } from './useChartEntrance';
 
 export default function InsightDetailScreen() {
   const [filterAnchor, setFilterAnchor] = useState<PopoverAnchor | null>(null);
-  const { id, revealHidden } = useLocalSearchParams<{ id: string; revealHidden?: string }>(),
+  const { id, revealHidden, revealedRoot } = useLocalSearchParams<{
+      id: string;
+      revealHidden?: string;
+      revealedRoot?: string;
+    }>(),
     { habits: allHabits, entries: allEntries, palette: c } = useApp(),
     { habits: storedHabits, entries: storedEntries } = useMemo(
-      () => visibleHabitSnapshot(allHabits, allEntries, revealHidden === '1' ? id : undefined),
-      [allHabits, allEntries, id, revealHidden],
+      () => visibleHabitSnapshot(allHabits, allEntries, revealHidden === '1' ? (revealedRoot ?? id) : undefined),
+      [allHabits, allEntries, id, revealHidden, revealedRoot],
     ),
     storedRoot = storedHabits.find(h => h.id === id),
-    today = todayLocal();
+    today = useLocalToday();
   const [analysisMode, setAnalysisMode] = useState<{ id: string; boolean: boolean }>({ id, boolean: false }),
     booleanView = analysisMode.id === id && analysisMode.boolean && storedRoot?.type !== 'boolean';
   useEffect(() => setAnalysisMode({ id, boolean: false }), [id]);
@@ -57,6 +64,19 @@ export default function InsightDetailScreen() {
     [streakId, setStreakId] = useState(id),
     [frequencyId, setFrequencyId] = useState(id),
     [filter, setFilter] = useState<FilterTarget | null>(null);
+  const progress = useMemo(
+    () =>
+      root && contentReady
+        ? detailProgress(
+            root,
+            candidates.filter(habit => habit.parentId === id),
+            habits,
+            entries,
+            today,
+          )
+        : null,
+    [root, contentReady, candidates, id, habits, entries, today],
+  );
   const { calendarReady, historyReady, tailReady, onLayout, onScroll } = useDetailSectionReadiness(id, contentReady);
   const navigation = useResponsiveNavigation();
   useEffect(() => {
@@ -130,6 +150,7 @@ export default function InsightDetailScreen() {
         onScroll={onScroll}
       >
         <DetailHeader
+          ancestors={ancestorPath(storedHabits, storedRoot)}
           root={root}
           storedType={storedRoot.type}
           booleanView={booleanView}
@@ -139,6 +160,7 @@ export default function InsightDetailScreen() {
           onEdit={() => navigation.push(editHref)}
           c={c}
         />
+        <DetailSummary progress={progress} type={root.type} c={c} />
         <ConsistencyCard
           root={root}
           storedRoot={storedRoot}
@@ -167,6 +189,19 @@ export default function InsightDetailScreen() {
             c={c}
           />
         </View>
+        {progress && progress.rows.length > 0 && (
+          <View style={{ marginBottom: 16 }}>
+            <ProgressRows
+              title={t('children') + ' · ' + t('thisMonth')}
+              c={c}
+              roots={progress.rows.map(row => ({ ...row, color: colorFor(row.habit.id) }))}
+              elapsedDays={progress.elapsedDays}
+              pending={navigation.pending}
+              push={navigation.push}
+              suffix={revealHidden === '1' ? revealedBranchQuery(revealedRoot ?? id) : ''}
+            />
+          </View>
+        )}
         <HistoryCard
           root={root}
           habits={habits}
@@ -199,7 +234,6 @@ export default function InsightDetailScreen() {
               onFilter={anchor => openFilter('frequency', anchor)}
               c={c}
             />
-            <MoveHabitButton key={root.id} habit={root} />
           </>
         ) : (
           <>

@@ -75,7 +75,7 @@ describe('Insights overview', () => {
     ['2024-12-31', 366],
     ['2026-12-31', 365],
   ] as const)('uses elapsed year days on %s', (today, elapsedDays) => {
-    expect(buildInsightsOverview([], [], today, 'year')).toEqual({ elapsedDays, ranked: [] });
+    expect(buildInsightsOverview([], [], today, 'year')).toMatchObject({ elapsedDays, ranked: [] });
   });
   it('ranks year-to-date activity across months, excluding prior years and future days', () => {
     const habits = [habit('regular'), habit('large')];
@@ -188,7 +188,11 @@ describe('Insights overview', () => {
   });
 
   it('returns an empty ranking with a valid denominator when no habits exist', () => {
-    expect(buildInsightsOverview([], [], '2026-01-01')).toEqual({ elapsedDays: 1, ranked: [] });
+    expect(buildInsightsOverview([], [], '2026-01-01')).toMatchObject({
+      elapsedDays: 1,
+      ranked: [],
+      summary: { active: 0, consistency: 0, trend: null },
+    });
   });
 });
 
@@ -205,4 +209,52 @@ it('excludes hidden roots from overview and comparison while preserving the Toda
     ]).map(item => item.habit.id),
   ).toEqual(['visible']);
   expect(buildTree(habits).map(item => item.id)).toEqual(['hidden', 'visible']);
+});
+
+it('counts overlapping days once and compares equal elapsed spans independently for each branch', () => {
+  const habits = [
+    habit('a'),
+    habit('b'),
+    habit('child', 'number', 'a'),
+    { ...habit('hidden'), hideFromOverview: true },
+  ];
+  const entries = [
+    entry('child', '2026-09-01', 1),
+    entry('child', '2026-09-02', 1),
+    entry('b', '2026-09-02', 1),
+    entry('b', '2026-09-03', 0),
+    entry('hidden', '2026-09-03', 1),
+    entry('b', '2026-09-04', 1),
+    entry('child', '2026-08-03', 1),
+    entry('child', '2026-08-04', 1),
+    entry('b', '2026-08-01', 0),
+  ];
+  const result = buildInsightsOverview(habits, entries, '2026-09-03');
+  expect(result.summary).toMatchObject({ active: 2, trend: 1 });
+  expect(result.ranked.map(({ active, trend }) => [active, trend])).toEqual([
+    [2, 1],
+    [1, null],
+  ]);
+});
+
+it('calculates consistency at the selected cutoff and distinguishes missing history from inactivity', () => {
+  const habits = [habit('a'), habit('b')];
+  const entries = Array.from({ length: 13 }, (_, i) => entry('a', '2026-09-' + String(i + 1).padStart(2, '0'), 1));
+  const result = buildInsightsOverview(habits, entries, '2026-09-13');
+  expect(result.summary).toEqual({ active: 13, consistency: 25, trend: null });
+  const older = buildInsightsOverview(habits, entries, '2026-09-13', 'month', '2026-08-01');
+  expect(older.summary).toEqual({ active: 0, consistency: 0, trend: null });
+});
+
+it('counts a full longer month while comparing only the days shared with February', () => {
+  const result = buildInsightsOverview(
+    [habit('a')],
+    [entry('a', '2024-02-29', 1), entry('a', '2024-03-30', 1), entry('a', '2024-03-31', 1)],
+    '2024-04-04',
+    'month',
+    '2024-03-01',
+  );
+  expect(result.elapsedDays).toBe(31);
+  expect(result.summary).toMatchObject({ active: 2, trend: -1 });
+  expect(result.ranked[0]).toMatchObject({ trend: -1 });
 });

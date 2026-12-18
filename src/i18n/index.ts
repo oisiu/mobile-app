@@ -10,3 +10,10 @@ export const t = (key: MessageKey, params?: Record<string, string | number>) => 
       )
     : message;
 };
+
+export function formatMoveSummary({ habits, records }: { habits: number; records: number }) {
+  return t('moveSummary', {
+    habits: t(habits === 1 ? 'moveOneHabit' : 'moveManyHabits', { count: habits }),
+    records: t(records === 1 ? 'moveOneRecord' : 'moveManyRecords', { count: records }),
+  });
+}

@@ -12,7 +12,7 @@ export function OverviewLegend({
   onHighlight,
   c,
 }: {
-  items: { habit: Habit; color: string }[];
+  items: { habit: Habit; color: string; valueLabel?: string }[];
   highlightedId: string | null;
   onHighlight: (id: string | null) => void;
   c: typeof light;
@@ -35,7 +35,7 @@ export function OverviewLegend({
             key={item.habit.id}
             hitSlop={{ top: 4, bottom: 4 }}
             accessibilityRole="button"
-            accessibilityLabel={item.habit.name}
+            accessibilityLabel={item.valueLabel ? item.habit.name + ', ' + item.valueLabel : item.habit.name}
             accessibilityHint={t('highlightCategoryHint')}
             accessibilityState={{ selected }}
             onPress={() => onHighlight(toggledHighlight(highlightedId, item.habit.id))}
@@ -61,6 +61,9 @@ export function OverviewLegend({
             >
               {item.habit.name}
             </Text>
+            {item.valueLabel && (
+              <Text style={{ color: c.text, fontSize: 13, fontWeight: '600' }}>{item.valueLabel}</Text>
+            )}
           </TouchableOpacity>
         );
       })}

@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
+import { Text } from '@/theme/Typography';
 import { t } from '@/i18n';
 import { Ionicons } from '@expo/vector-icons';
-import { TouchableOpacity, View } from 'react-native';
+import { type GestureResponderEvent, TouchableOpacity, View } from 'react-native';
 import { s } from './editorStyles';
 import type { Palette } from './editorTypes';
 
@@ -9,7 +11,7 @@ export function AddChildButton({
   c,
   parentName,
 }: {
-  onAdd: () => void;
+  onAdd: (event: GestureResponderEvent) => void;
   c: Palette;
   /** Set on rows; the button then adds inside that sub-habit. */
   parentName?: string;
@@ -27,21 +29,68 @@ export function AddChildButton({
   );
 }
 
+export function BranchToggle({
+  name,
+  count,
+  collapsed,
+  onPress,
+  c,
+}: {
+  name: string;
+  count: number;
+  collapsed: boolean;
+  onPress: () => void;
+  c: Palette;
+}) {
+  if (!count) return null;
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityState={{ expanded: !collapsed }}
+      accessibilityLabel={`${t(collapsed ? 'expand' : 'collapse')} ${name.trim() || t('unnamedHabit')}`}
+      accessibilityValue={{ text: String(count) }}
+      onPress={onPress}
+      style={{
+        minWidth: 44,
+        minHeight: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+      }}
+    >
+      <Ionicons name={collapsed ? 'chevron-forward' : 'chevron-down'} size={17} color={c.muted} accessible={false} />
+      <Text style={{ color: c.muted, fontWeight: '600' }}>{count}</Text>
+    </TouchableOpacity>
+  );
+}
+
 type RowActionsProps = {
+  children?: ReactNode;
   name: string;
   siblingIndex: number;
   siblingCount: number;
-  onAdd: () => void;
+  onAdd?: (event: GestureResponderEvent) => void;
   onReorder: (direction: -1 | 1) => void;
   onRemove: () => void;
   c: Palette;
 };
 
-export function ChildRowActions({ name, siblingIndex, siblingCount, onAdd, onReorder, onRemove, c }: RowActionsProps) {
+export function ChildRowActions({
+  children,
+  name,
+  siblingIndex,
+  siblingCount,
+  onAdd,
+  onReorder,
+  onRemove,
+  c,
+}: RowActionsProps) {
   const label = name.trim() || t('newCategory');
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-      <AddChildButton onAdd={onAdd} c={c} parentName={name} />
+      {children}
+      {onAdd && <AddChildButton onAdd={onAdd} c={c} parentName={name} />}
       {siblingCount > 1 &&
         ([-1, 1] as const).map(direction => {
           const disabled = direction === -1 ? siblingIndex === 0 : siblingIndex === siblingCount - 1;
@@ -68,11 +117,16 @@ export function ChildRowActions({ name, siblingIndex, siblingCount, onAdd, onReo
         })}
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={`${t('delete')} ${label}`}
+        accessibilityLabel={onAdd ? `${t('delete')} ${label}` : t('undoAttachment', { name: label })}
         onPress={onRemove}
         style={s.iconButton}
       >
-        <Ionicons name="trash-outline" size={18} color={c.danger} accessible={false} />
+        <Ionicons
+          name={onAdd ? 'trash-outline' : 'close-outline'}
+          size={18}
+          color={onAdd ? c.danger : c.muted}
+          accessible={false}
+        />
       </TouchableOpacity>
     </View>
   );

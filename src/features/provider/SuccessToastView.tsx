@@ -1,19 +1,38 @@
+import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import type { useAppearance } from './useAppearance';
 
-type ToastState = { id: number; message: string };
+type ToastState = { id: number; message: string; undo?: () => void };
 type Props = { toast: ToastState | null; palette: ReturnType<typeof useAppearance>['palette']; bottom: number };
 
 export function useSuccessToast() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastId = useRef(0);
-  const showSuccess = useCallback((message: string) => setToast({ id: ++toastId.current, message }), []);
+  const showSuccess = useCallback((message: string, onUndo?: () => Promise<void>) => {
+    const id = ++toastId.current;
+    const undo = onUndo
+      ? () => {
+          if (toastId.current !== id) return;
+          toastId.current++;
+          setToast(null);
+          void onUndo();
+        }
+      : undefined;
+    setToast({ id, message, undo });
+  }, []);
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(current => (current?.id === toast.id ? null : current)), 2600);
+    const timer = setTimeout(
+      () => {
+        if (toastId.current !== toast.id) return;
+        toastId.current++;
+        setToast(null);
+      },
+      toast.undo ? 8000 : 2600,
+    );
     return () => clearTimeout(timer);
   }, [toast]);
   return { toast, showSuccess };
@@ -22,18 +41,37 @@ export function useSuccessToast() {
 export function SuccessToastView({ toast, palette: c, bottom }: Props) {
   if (!toast) return null;
   return (
-    <View pointerEvents="none" style={[s.toastLayer, { bottom }]}>
+    <View pointerEvents={toast.undo ? 'box-none' : 'none'} style={[s.toastLayer, { bottom }]}>
       <View
-        accessibilityLiveRegion="polite"
-        accessibilityRole="alert"
+        pointerEvents="box-none"
         style={[s.toast, { backgroundColor: `${c.card}EB`, borderColor: `${c.accent}40` }]}
       >
         <View style={[s.toastIcon, { backgroundColor: `${c.accent}1F` }]}>
           <Ionicons name="checkmark" size={18} color={c.accent} />
         </View>
-        <Text numberOfLines={2} style={[s.toastText, { color: c.text }]}>
+        <Text
+          accessibilityLiveRegion="polite"
+          accessibilityRole="alert"
+          numberOfLines={2}
+          style={[s.toastText, { color: c.text }]}
+        >
           {toast.message}
         </Text>
+        {toast.undo && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={toast.undo}
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              justifyContent: 'center',
+              alignItems: 'center',
+              paddingHorizontal: 6,
+            }}
+          >
+            <Text style={{ color: c.accent, fontWeight: '700', fontSize: 15 }}>{t('undoMove')}</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );

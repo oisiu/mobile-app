@@ -2,27 +2,27 @@ import { TreeDraftCreate, TreeDraftUpdate } from '@/data/repository';
 import { isValidCalendarThreshold } from '@/domain/calendarThreshold';
 import { isSingleEmoji } from '@/domain/habitAppearance';
 import { habitNameError, habitNameLimit } from '@/domain/habitName';
-import { HabitTypeChange, validHistoryValue } from '@/domain/habitTypeChange';
+import type { HabitTypeChange } from '@/domain/habitTypeChange';
 import { buildTree, descendants } from '@/domain/tree';
 import { HabitType } from '@/domain/types';
-import { CalendarDraft, calendarInputValue } from '@/features/insights/calendarEntry';
+import type { CalendarDraft } from '@/features/insights/calendarEntry';
 import { useDraftGuard } from '@/features/useDraftGuard';
 import { useHabitMutation } from '@/features/useHabitMutation';
-import { language, t } from '@/i18n';
+import { t } from '@/i18n';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import {
-  addNode,
   applyDraftThresholds,
   dropNode,
   flatten,
   fromNode,
   invalidThresholds,
-  newDraftNode,
+  pendingAttachmentIds,
   type DraftNode,
 } from './draftTree';
 import type { ExistingEditorProps } from './editorTypes';
+import { confirmTypeChange } from './confirmTypeChange';
 import { createRootActions } from './rootActions';
 
 export function useExistingHabitEditor({ root, habits, entries, repo, refresh, showSuccess }: ExistingEditorProps) {
@@ -65,8 +65,6 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
   });
   const historicalIds = new Set([root.id, ...descendants(habits, root.id).map(h => h.id)]),
     hasHistory = entries.some(entry => historicalIds.has(entry.habitId));
-  const add = (parentKey?: string) =>
-    setNodes(current => (parentKey ? addNode(current, parentKey, newDraftNode(), true) : [newDraftNode(), ...current]));
   const remove = async (node: DraftNode) => {
     if (savingRef.current || mutation.pending.current || confirming.current) return;
     const commit = () => {
@@ -100,6 +98,7 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
   };
   const changeType = (next: HabitType) => {
     if (next === type) return;
+    if (pendingAttachmentIds(nodes).length) return Alert.alert(t('attachmentTypeLock'));
     const visit = (items: DraftNode[], values: Map<string, number | null>) => {
       for (const item of items) {
         values.set(item.key, item.calendarThreshold);
@@ -146,7 +145,7 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
           },
         ],
         creates: TreeDraftCreate[] = [];
-      flatten(nodes, root.id, updates, creates, habits);
+      const moves = flatten(nodes, root.id, updates, creates, habits);
       if ([...updates, ...creates].some(item => !isValidCalendarThreshold(type, item.calendarThreshold)))
         return Alert.alert(t('invalidCalendarThreshold'));
       const childNameError = [
@@ -161,63 +160,13 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
         return Alert.alert(t('invalidEmoji'));
       let conversion: HabitTypeChange | undefined;
       if (type !== root.type) {
-        const measureType = root.type === 'boolean' ? type : 'duration',
-          value = type === 'boolean' ? undefined : calendarInputValue({ ...root, type: measureType }, historyDraft);
-        if (hasHistory && type !== 'boolean' && !validHistoryValue(measureType, value, root.type === 'boolean'))
-          return Alert.alert(t(root.type === 'boolean' ? 'invalidHistoryValue' : 'invalidUnitDuration'));
-        const branch = [root, ...descendants(habits, root.id)],
-          ids = new Set(branch.map(h => h.id));
-        conversion = {
-          from: root.type,
-          to: type,
-          expectedHabitIds: [...ids],
-          expectedEntries: entries.filter(entry => ids.has(entry.habitId)),
-          ...(root.type === 'boolean'
-            ? { trueValue: value ?? undefined }
-            : type !== 'boolean'
-              ? { unitDurationSeconds: value ?? undefined }
-              : {}),
-        };
-        const formattedValue = new Intl.NumberFormat(language, {
-          maximumSignificantDigits: 21,
-          useGrouping: false,
-        }).format(Number(historyDraft.value));
-        const valueLabel =
-          measureType === 'duration'
-            ? formattedValue + ' ' + t(historyDraft.unit).toLocaleLowerCase(language)
-            : formattedValue;
-        const message = t(
-          !hasHistory
-            ? 'confirmEmptyHistory'
-            : type === 'boolean'
-              ? 'confirmBooleanConversion'
-              : root.type === 'boolean'
-                ? 'confirmBooleanHistory'
-                : 'confirmNumericHistory',
-          {
-            name,
-            habits: branch.filter(h => !h.isGeneral).length,
-            records: conversion.expectedEntries.length,
-            type: t(type),
-            value: valueLabel,
-          },
-        );
-        const confirmed = await new Promise<boolean>(resolve =>
-          Alert.alert(
-            t('confirmHabitTypeChange'),
-            message,
-            [
-              { text: t('cancel'), style: 'cancel', onPress: () => resolve(false) },
-              { text: t('convertAndSave'), style: 'destructive', onPress: () => resolve(true) },
-            ],
-            { cancelable: true, onDismiss: () => resolve(false) },
-          ),
-        );
-        if (!confirmed) return;
+        conversion = await confirmTypeChange({ root, habits, entries, type, name, historyDraft, hasHistory });
+        if (!conversion) return;
       }
       await mutation.run(
         async () => {
-          if (conversion) await repo.editTree(root.id, updates, creates, deletedIds, [], conversion);
+          if (conversion) await repo.editTree(root.id, updates, creates, deletedIds, moves, conversion);
+          else if (moves.length) await repo.editTree(root.id, updates, creates, deletedIds, moves);
           else await repo.editTree(root.id, updates, creates, deletedIds);
         },
         () => {
@@ -274,7 +223,6 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
     setCalendarThreshold,
     nodes,
     setNodes,
-    add,
     remove,
     changeType,
     hasHistory,
