@@ -1,6 +1,6 @@
 import { Text } from '@/theme/Typography';
 import { OverviewProgress } from '@/features/insights/OverviewProgress';
-import { ContributionPie } from '@/features/insights/ContributionPie';
+import { ContributionPie, contributionPercent } from '@/features/insights/ContributionPie';
 import { visibleHabitSnapshot } from '@/domain/habitVisibility';
 import { habitRoutePath } from '@/features/habitRoutes';
 import { OverviewLegend } from '@/features/insights/OverviewLegend';
@@ -42,6 +42,8 @@ export default function Insights() {
     pieRanked = matching.length ? matching : colored;
   const highlightedId = pieRanked.some(item => item.habit.id === pieHighlight && item.active > 0) ? pieHighlight : null;
   const total = pieRanked.reduce((sum, item) => sum + item.active, 0);
+  // A 10% sector has about 52 points of arc at the label radius.
+  const crowded = pieRanked.some(item => item.active > 0 && item.active / total < 0.1);
   const move = (amount: number) =>
     setAnchor(value => {
       const next = shiftInsightAnchor(value, period, amount);
@@ -139,12 +141,19 @@ export default function Insights() {
         <ContributionPie
           items={pieRanked}
           total={total}
+          showLabels={!crowded}
           emptyColor={c.soft}
           highlightedId={highlightedId}
           onHighlight={setPieHighlight}
         />
         <OverviewLegend
-          items={pieRanked.filter(item => item.active > 0).sort((a, b) => a.habit.sortOrder - b.habit.sortOrder)}
+          items={pieRanked
+            .filter(item => item.active > 0)
+            .sort((a, b) => a.habit.sortOrder - b.habit.sortOrder)
+            .map(item => ({
+              ...item,
+              valueLabel: crowded ? contributionPercent.format(item.active / total) : undefined,
+            }))}
           highlightedId={highlightedId}
           onHighlight={setPieHighlight}
           c={c}

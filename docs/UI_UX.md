@@ -82,11 +82,11 @@ Open all visible roots collapsed, including inactive ones. Only parent arrows to
 ### Overview
 
 - Defaults to Month with shared Week/Month/Year navigation. Next stops at the current period; switching tabs resets there. Weeks start Monday; current periods end today; outside/future records are excluded.
-- The pie uses root active days, counting each branch once per date, so mixed types never sum quantities with seconds. Selected roots’ combined active days form the denominator. Omit zero sectors and explain empty periods.
+- The pie uses root active days, counting each branch once per date, so mixed types never sum quantities with seconds. Selected roots’ combined active days form the denominator. Omit zero sectors and explain empty periods. If any positive slice is smaller than 10%, show all percentages in the tappable legend to avoid overlapping labels.
 - Above the charts, the summary counts unique positive activity dates across overview roots and averages their consistency scores at the end of the selected period (today for current periods). Compact habit rows in saved order show emoji, name, progress and active/elapsed days. Tap anywhere on a row to open detail.
 - The summary and habit rows compare active days over the same number of days from the start of both periods, capped by elapsed days and the shorter period. Divide the difference by the previous active days. Show increases in green with an up arrow and decreases in muted red with a down arrow. The summary shows neutral 0% when unchanged and a dash when the previous count is zero. Rows omit both cases and keep a full-width progress bar. These cards are independent of chart filters.
 - The information button toggles inline help. **Today** appears when browsing older periods and returns to the current period without changing the selected scale.
-- Consistency compares root strength curves; History stacks root active-day counts with a combined total above each nonzero bar. When totals need more room, History scrolls horizontally with a fixed value axis.
+- Consistency compares root strength curves; History stacks root active-day counts with a combined total above each nonzero bar. In Year view, both comparison charts show twelve months ending in the current month for this year or December for a past year, including after navigating back and forward. When totals need more room, History scrolls horizontally with a fixed value axis.
 - Pie, Consistency, and History each have an independent one/several/all-root filter: default all, at least one retained, reset to all if selected roots disappear. Period navigation does not change selections.
 - Tapping a sector, curve, segment, or legend highlights that category in that chart only; tap again to clear. Highlights never change filters/values.
 
@@ -122,7 +122,7 @@ Above the plot, show the opened habit’s current strength, signed percentage-po
 
 ### Detail Calendar
 
-- The compact timeline ends with the current Monday–Sunday week and adds a column each Monday. The enlarged calendar runs through the final week of the current month. Future dates cannot be edited.
+- The compact timeline ends with the current Monday–Sunday week and adds a column each Monday. At rollover, follow the newest week only if the user was already at the end. Preserve the viewport while browsing history. The enlarged calendar runs through the final week of the current month. Future dates cannot be edited.
 - Combine selected branches’ activity. Explicit active descendant colors take priority over parent fallback; simultaneous colors form sectors. Deduplicate overlapping branches and identical colors.
 - Any compact box opens the enlarged calendar centered on the tapped week without mutating data. Future boxes may open the dialog but cannot be edited.
 - The enlarged calendar opens with numbered day boxes and month labels. Activity fills fade in once ready, and editing is disabled until then.

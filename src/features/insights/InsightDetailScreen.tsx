@@ -1,10 +1,10 @@
 import { ancestorPath } from '@/domain/moveDestinations';
 import { booleanAnalysis } from '@/domain/booleanAnalysis';
-import { todayLocal } from '@/domain/entries';
+import { useLocalToday } from './useLocalToday';
 import { visibleHabitSnapshot } from '@/domain/habitVisibility';
 import type { PopoverAnchor } from '@/features/AnchoredPopover';
 import { useApp } from '@/features/AppProvider';
-import { habitRoutePath } from '@/features/habitRoutes';
+import { habitRoutePath, revealedBranchQuery } from '@/features/habitRoutes';
 import { usePrefetchRoutes, useResponsiveNavigation } from '@/features/useResponsiveNavigation';
 import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
@@ -40,7 +40,7 @@ export default function InsightDetailScreen() {
       [allHabits, allEntries, id, revealHidden, revealedRoot],
     ),
     storedRoot = storedHabits.find(h => h.id === id),
-    today = todayLocal();
+    today = useLocalToday();
   const [analysisMode, setAnalysisMode] = useState<{ id: string; boolean: boolean }>({ id, boolean: false }),
     booleanView = analysisMode.id === id && analysisMode.boolean && storedRoot?.type !== 'boolean';
   useEffect(() => setAnalysisMode({ id, boolean: false }), [id]);
@@ -198,9 +198,7 @@ export default function InsightDetailScreen() {
               elapsedDays={progress.elapsedDays}
               pending={navigation.pending}
               push={navigation.push}
-              suffix={
-                revealHidden === '1' ? '?revealHidden=1&revealedRoot=' + encodeURIComponent(revealedRoot ?? id) : ''
-              }
+              suffix={revealHidden === '1' ? revealedBranchQuery(revealedRoot ?? id) : ''}
             />
           </View>
         )}

@@ -39,7 +39,7 @@ export function OverviewComparison({
   const [ids, setIds] = useState<Set<string> | null>(null),
     [filter, setFilter] = useState(false);
   const chartAnchor =
-    period === 'year' && anchor.slice(0, 4) !== today.slice(0, 4) ? anchor.slice(0, 4) + '-12-31' : anchor;
+    period !== 'year' ? anchor : anchor.slice(0, 4) === today.slice(0, 4) ? today : anchor.slice(0, 4) + '-12-31';
   const scale = period === 'year' ? 'quarter' : period,
     window = useMemo(() => buildStrengthWindow(scale, chartAnchor, today), [scale, chartAnchor, today]);
   const current = window.start === useMemo(() => buildStrengthWindow(scale, today, today).start, [scale, today]);

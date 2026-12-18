@@ -1,4 +1,5 @@
 import { state, habit, renderer, render, press, button } from '../support/screenHarness';
+import { AppState } from 'react-native';
 import { HistoryChart } from '../../src/features/insights/HistoryChart';
 import React from 'react';
 import { act } from 'react-test-renderer';
@@ -155,4 +156,49 @@ it('opens only direct active sub-habits in the monthly breakdown, including from
   state.app.habits = [habit];
   await act(async () => renderer.update(<InsightDetailScreen />));
   expect(rows()).toHaveLength(0);
+});
+
+it('preserves literal URL escapes in hidden root IDs through nested navigation', async () => {
+  const hidden = { ...habit, id: 'walk%2F?# +', isHidden: true };
+  const child = { ...habit, id: 'child', parentId: hidden.id, name: 'Child' };
+  state.detailId = hidden.id;
+  state.revealHidden = '1';
+  state.app.habits = [hidden, child];
+  const root = await render(<InsightDetailScreen />);
+  await press(
+    root.find(
+      node =>
+        node.type === ('TouchableOpacity' as React.ElementType) &&
+        node.props.accessibilityLabel?.startsWith(t('openInsights') + ' Child,'),
+    ),
+  );
+  const href = state.push.mock.lastCall![0];
+  const query = new URLSearchParams(href.split('?')[1]);
+  state.revealedRoot = decodeURIComponent(query.get('revealedRoot')!);
+  expect(state.revealedRoot).toBe(hidden.id);
+  state.detailId = child.id;
+  await act(async () => renderer.update(<InsightDetailScreen />));
+  expect(button(root, t('habitActions', { name: child.name }))).toBeDefined();
+});
+
+it('refreshes an open detail at local midnight and after resuming on a later day', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 8, 13, 23, 59, 59));
+    state.today = '2026-09-13';
+    const root = await render(<InsightDetailScreen />);
+    const date = () => root.findByType(StrengthChart).props.today;
+    expect(date()).toBe(state.today);
+    state.today = '2026-09-14';
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(date()).toBe(state.today);
+    state.today = '2026-09-15';
+    const resume = vi.mocked(AppState.addEventListener).mock.lastCall![1];
+    await act(async () => resume('active'));
+    expect(date()).toBe(state.today);
+  } finally {
+    vi.useRealTimers();
+  }
 });

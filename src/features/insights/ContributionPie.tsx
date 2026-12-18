@@ -8,6 +8,7 @@ import { highlightOpacity, toggledHighlight } from './chartShared';
 type Props = {
   items: { habit: Habit; active: number; color: string }[];
   total: number;
+  showLabels: boolean;
   emptyColor: string;
   highlightedId: string | null;
   onHighlight: (id: string | null) => void;
@@ -16,8 +17,9 @@ type Props = {
 const angle = (fraction: number) => fraction * 2 * Math.PI - Math.PI / 2;
 const point = (fraction: number) => `${120 + 120 * Math.cos(angle(fraction))} ${120 + 120 * Math.sin(angle(fraction))}`;
 
-export function ContributionPie({ items, total, emptyColor, highlightedId, onHighlight }: Props) {
-  const format = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+export const contributionPercent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+
+export function ContributionPie({ items, total, showLabels, emptyColor, highlightedId, onHighlight }: Props) {
   let offset = 0;
   const slices = [];
   for (const { habit, active, color } of items) {
@@ -30,7 +32,7 @@ export function ContributionPie({ items, total, emptyColor, highlightedId, onHig
       color,
       start,
       fraction,
-      label: format.format(fraction),
+      label: contributionPercent.format(fraction),
       opacity: highlightOpacity(highlightedId, habit.id),
     });
   }
@@ -58,26 +60,27 @@ export function ContributionPie({ items, total, emptyColor, highlightedId, onHig
             />
           );
         })}
-        {slices.map(({ habit, fraction, start, opacity, label }) => {
-          const mid = angle(start + fraction / 2),
-            radius = fraction === 1 ? 0 : 84;
-          return (
-            <SvgText
-              pointerEvents="none"
-              key={'label-' + habit.id}
-              x={120 + Math.cos(mid) * radius}
-              y={120 + Math.sin(mid) * radius}
-              textAnchor="middle"
-              alignmentBaseline="central"
-              fontSize={fraction < 0.08 ? 9 : 14}
-              fontWeight="700"
-              fill="white"
-              opacity={opacity}
-            >
-              {label}
-            </SvgText>
-          );
-        })}
+        {showLabels &&
+          slices.map(({ habit, fraction, start, opacity, label }) => {
+            const mid = angle(start + fraction / 2),
+              radius = fraction === 1 ? 0 : 84;
+            return (
+              <SvgText
+                pointerEvents="none"
+                key={'label-' + habit.id}
+                x={120 + Math.cos(mid) * radius}
+                y={120 + Math.sin(mid) * radius}
+                textAnchor="middle"
+                alignmentBaseline="central"
+                fontSize={14}
+                fontWeight="700"
+                fill="white"
+                opacity={opacity}
+              >
+                {label}
+              </SvgText>
+            );
+          })}
       </Svg>
     </View>
   );

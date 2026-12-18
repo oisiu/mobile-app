@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { detailProgress } from '../src/domain/habitProgress';
 import { booleanAnalysis } from '../src/domain/booleanAnalysis';
 import type { Habit, Entry } from '../src/domain/types';
@@ -69,4 +69,18 @@ it('breaks a streak after a full missed day and only counts a stored zero in Act
     active: 3,
   });
   expect(detailProgress(root, [], [root], [], today)).toMatchObject({ best: 0, current: 0, total: 0, active: 0 });
+});
+
+it('reuses indexed dates and ignores unrelated branches when calculating detail progress', () => {
+  const other = { ...root, id: 'other' };
+  const habits = [root, other];
+  const entries = [entry(root.id, today), entry('other', '2026-10-03')];
+  const scan = vi.spyOn(entries, Symbol.iterator);
+  try {
+    for (let i = 0; i < 2; i++)
+      expect(detailProgress(root, [], habits, entries, today)).toMatchObject({ active: 1, current: 1, total: 60 });
+    expect(scan).toHaveBeenCalledOnce();
+  } finally {
+    scan.mockRestore();
+  }
 });

@@ -40,13 +40,21 @@ export function useCalendarNavigation(today: string, cellSize: number, initialDa
   const onContentSizeChange = (width: number) => {
     // Duplicate native size events must not unlock another prepend.
     const changed = width !== contentWidth.current;
+    // Follow an appended week only when the compact timeline was already at its right edge.
+    const followEnd =
+      initialized.current &&
+      !initialDate &&
+      !loadingEarlier.current &&
+      width > contentWidth.current &&
+      offset.current + viewport.current >= contentWidth.current - 1;
     if (changed) loadingEarlier.current = false;
     contentWidth.current = width;
     if (pendingMonth.current && changed) {
       const index = dates.findIndex(date => date >= pendingMonth.current!);
       pendingMonth.current = null;
       scrollTo(Math.floor(index / 7) * step, false);
-    } else initialize();
+    } else if (followEnd) scrollTo(width - viewport.current, false);
+    else initialize();
   };
   const onScroll = (nextOffset: number) => {
     offset.current = Math.max(0, nextOffset);

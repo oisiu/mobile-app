@@ -30,28 +30,30 @@ export function progressWindow(period: 'week' | 'month' | 'year', anchor: string
   return { window, dates, dateSet, counts };
 }
 
-export function branchActivity(roots: Habit[], habits: Habit[], entries: Entry[], end: string) {
+export function branchActivity(roots: Habit[], habits: Habit[], entries: Entry[], end: string, parent?: Habit) {
   const index = aggregationIndex(habits, entries);
+  const overall = new Set<string>();
   const byLeaf = new Map<string, Set<string>>();
+  // General and archived leaves contribute to the parent without getting their own rows.
+  if (parent) for (const id of index.leafIds(parent.id)) byLeaf.set(id, overall);
   const branches = roots.map(habit => {
     const activity = new Set<string>();
     for (const id of index.leafIds(habit.id)) byLeaf.set(id, activity);
     return { habit, activity };
   });
-  const overall = new Set<string>();
-  for (const entry of entries) {
-    const branch = byLeaf.get(entry.habitId);
-    if (!branch || entry.localDate > end || entry.value <= 0) continue;
-    branch.add(entry.localDate);
-    overall.add(entry.localDate);
+  for (const [id, branch] of byLeaf) {
+    for (const date of index.activeDates(id) ?? []) {
+      if (date > end) continue;
+      branch.add(date);
+      if (branch !== overall) overall.add(date);
+    }
   }
   return { branches, overall };
 }
 
 export function detailProgress(root: Habit, children: Habit[], habits: Habit[], entries: Entry[], today: string) {
   const { dates, dateSet, counts } = progressWindow('month', today, today);
-  const { overall } = branchActivity([root], habits, entries, today);
-  const { branches } = branchActivity(children, habits, entries, today);
+  const { overall, branches } = branchActivity(children, habits, entries, today, root);
   let current = 0,
     best = 0,
     previous = '';

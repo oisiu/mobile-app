@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   chartReady: true,
   detailId: 'habit',
   revealHidden: undefined as string | undefined,
+  revealedRoot: undefined as string | undefined,
   blur: null as null | (() => void),
   alert: vi.fn(),
   path: '/',
@@ -32,6 +33,7 @@ vi.mock('expo-haptics', () => ({
 vi.mock('../../src/features/home/CategoryDragHandle', () => ({ CategoryDragHandle: 'DragHandle' }));
 
 vi.mock('react-native', () => ({
+  AppState: { addEventListener: vi.fn(() => ({ remove: vi.fn() })) },
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 1, fontScale: 1 }),
   View: 'View',
   Text: 'Text',
@@ -118,7 +120,11 @@ vi.mock('expo-router', () => ({
       state.blur = cleanup;
       return cleanup;
     }, [effect]),
-  useLocalSearchParams: () => ({ id: state.detailId, revealHidden: state.revealHidden }),
+  useLocalSearchParams: () => ({
+    id: state.detailId,
+    revealHidden: state.revealHidden,
+    revealedRoot: state.revealedRoot,
+  }),
   usePathname: () => state.path,
   router: { push: state.push, back: state.back, navigate: state.navigate, dismissTo: state.dismissTo },
 }));
@@ -205,6 +211,7 @@ beforeEach(() => {
   state.today = '2026-09-08';
   state.pending = null;
   state.revealHidden = undefined;
+  state.revealedRoot = undefined;
   state.path = '/';
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubGlobal('requestIdleCallback', (callback: () => void) => setTimeout(callback, 0));

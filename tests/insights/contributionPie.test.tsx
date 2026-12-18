@@ -234,3 +234,23 @@ it('preserves the last selected pie category and supports add, remove, All and e
   await act(async () => renderer.update(<PieCategoryFilter roots={[]} selected={[]} onChange={onChange} c={light} />));
   expect(button(root, t('selectMultiple') + ' ' + t('habitContribution')).props.disabled).toBe(true);
 });
+
+it('moves all crowded slice values into the tappable legend while retaining the chart description', async () => {
+  const habits = Array.from({ length: 12 }, (_, index) => ({
+    ...habit,
+    id: String(index),
+    name: 'Habit ' + index,
+    sortOrder: index,
+  }));
+  state.app.habits = habits;
+  state.app.entries = habits.map(({ id }) => ({ id, habitId: id, localDate: state.today, value: 1 }));
+  const root = await render(<Insights />);
+  const pie = root.findAllByType('Svg' as React.ElementType)[0];
+  const share = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 }).format(1 / 12);
+  expect(pie.findAllByType('Path' as React.ElementType)).toHaveLength(12);
+  expect(pie.findAllByType('SvgText' as React.ElementType)).toHaveLength(0);
+  expect(pie.props.accessibilityLabel).toContain('Habit 11: ' + share);
+  for (const item of habits) expect(button(root, item.name + ', ' + share)).toBeDefined();
+  await press(button(root, 'Habit 0, ' + share));
+  expect(button(root, 'Habit 0, ' + share).props.accessibilityState.selected).toBe(true);
+});
