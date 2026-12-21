@@ -6,7 +6,7 @@ import { assertHabitName } from '@/domain/habitName';
 import type { HabitTypeChange } from '@/domain/habitTypeChange';
 import { assertRootOnlyVisibility } from '@/domain/habitVisibility';
 import { planImport, validateImport } from '@/domain/import';
-import { archivedBranchIds, descendants, validateMove } from '@/domain/tree';
+import { archivedBranchIds, descendants } from '@/domain/tree';
 import type { TreeAttachment } from '@/domain/treeAttachments';
 import { CreateHabitInput, Entry, EntryInput, ExportData, Habit } from '@/domain/types';
 import { makeId } from '@/utils/id';
@@ -20,6 +20,7 @@ import {
   loadHabits,
   normalizeSiblingOrder,
 } from './habitRows';
+import { moveHabit } from './habitMoves';
 import type { TreeDraftCreate, TreeDraftUpdate } from './treeDraft';
 import { writeHabitTree } from './treeWrites';
 
@@ -177,41 +178,8 @@ export class HabitRepository {
     await this.db.runAsync('DELETE FROM entries WHERE habit_id=? AND local_date=?', [target, date]);
   }
 
-  async move(id: string, parentId: string | null, index: number) {
-    if (!Number.isInteger(index)) throw new Error('Invalid move position');
-    await this.db.withTransactionAsync(async () => {
-      const all = await this.habits();
-      const error = validateMove(all, id, parentId);
-      if (error) throw new Error(error);
-      const item = all.find(habit => habit.id === id)!;
-      const parent = all.find(habit => habit.id === parentId);
-      if (item.isGeneral || parent?.isGeneral || (parent && archivedBranchIds(all).has(parent.id))) {
-        throw new Error('Invalid move destination');
-      }
-      const now = timestamp();
-      const changesParent = item.parentId !== parentId;
-      if (changesParent && parentId) await ensureGeneralChild(this.db, parentId, item.type, now);
-
-      const siblings = all
-        .filter(habit => habit.parentId === parentId && !habit.isGeneral && habit.id !== id)
-        .sort((a, b) => a.sortOrder - b.sortOrder);
-      siblings.splice(Math.max(0, Math.min(index, siblings.length)), 0, item);
-
-      // Root-only visibility flags are cleared when a habit leaves the top level.
-      const isRoot = parentId === null;
-      await this.db.runAsync('UPDATE habits SET parent_id=?,hide_from_overview=?,is_hidden=?,updated_at=? WHERE id=?', [
-        parentId,
-        Number(isRoot && !!item.hideFromOverview),
-        Number(isRoot && !!item.isHidden),
-        changesParent ? now : item.updatedAt,
-        id,
-      ]);
-      await normalizeSiblingOrder(this.db, item.parentId);
-      for (let position = 0; position < siblings.length; position++) {
-        await this.db.runAsync('UPDATE habits SET sort_order=? WHERE id=?', [position, siblings[position].id]);
-      }
-      if (changesParent) await collapseGeneralChild(this.db, item.parentId);
-    });
+  move(id: string, parentId: string | null, index: number) {
+    return moveHabit(this.db, id, parentId, index);
   }
 
   async setHidden(id: string, hidden: boolean) {

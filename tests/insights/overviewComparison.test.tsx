@@ -61,6 +61,10 @@ it('compares only root scores with one, several or all curves and twelve-month Y
   await press(button(root, t('previousPeriod') + ' ' + t('score')));
   expect(score().props.buckets[11].key).toBe('2025-12');
   expect(root.findByType(HistoryChart).props.buckets[11].key).toBe('2025-12');
+  await press(button(root, t('nextPeriod')));
+  expect(score().props.buckets[11].key).toBe('2026-09');
+  expect(root.findByType(HistoryChart).props.buckets[11].key).toBe('2026-09');
+  expect(button(root, t('nextPeriod') + ' ' + t('score')).props.disabled).toBe(true);
   await press(button(root, t('month')));
   expect(score().props.buckets[0].key).toBe('2026-09-01');
   expect(score().props.selected).toHaveLength(3);
@@ -166,7 +170,10 @@ it('uses the chosen habit color for overview bars and score series', async () =>
     overview.findAll(
       node =>
         node.type === ('View' as React.ElementType) &&
-        node.props.style?.backgroundColor === habitAccentPalette.purple + '3A',
+        Array.isArray(node.props.style) &&
+        node.props.style.some(
+          (style: { backgroundColor?: string }) => style?.backgroundColor === habitAccentPalette.purple,
+        ),
     ),
   ).not.toHaveLength(0);
   await act(async () => renderer.unmount());

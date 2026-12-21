@@ -13,14 +13,14 @@ export const extra = {
     analysisPeriod: 'Analysis period',
     chartInfo: 'Show or hide information about {name}',
     consistencyInfo:
-      'Consistency ranges from 0 to 100%. Active days raise it; days without activity gradually lower it. It carries over between periods.\n\nFrom zero, 13 consecutive active days reach 50%. After 13 days without activity, the score falls by half. Only values above zero count, in either analysis mode.\n\nThe summary above the chart always refers to today.',
+      'Consistency ranges from 0 to 100%. Active days raise it; days without activity gradually lower it. It carries over between periods.\n\nFrom zero, 13 consecutive active days reach 50%. After 13 days without activity, the score falls by half. Only values above zero count, in either analysis mode.\n\nThe summary compares today’s score with 30 and 365 days ago in percentage points. Tap a point to see its date and score.',
     historyInfo:
       'Each bar shows the activity recorded in a period.\n\nQuantity and Duration add recorded values. Activity counts days with a record, including zero. Yes/No counts days marked “Yes”.\n\nChoose Day, Week, Month, Quarter, or Year in this card. Weeks run Monday to Sunday and are labeled by their start date. Swipe horizontally for earlier dates. Quarterly bars use their first month: Jan, Apr, Jul, Oct. The value above each bar is its total in the displayed unit.\n\nColors identify the selected habits. Records are never counted twice.',
     streaksInfo:
       'Shows the five longest runs of consecutive active days across all recorded history, through today.\n\nEach bar shows the start date, end date and number of days. A day without activity breaks the streak.',
     frequencyInfo:
       'Shows which days of the week you are most often active. Larger, darker circles mean a higher share of active days.\n\nEach column is one month. The chart shows at least the last 12 months and extends back to the first recorded month.\n\nAll recorded history counts, including child habits. Future dates are excluded.',
-    homeEmpty: 'Your habits start here. Tap + to add your first one.',
+    homeEmpty: 'Open the ⋯ menu and choose Add habit to get started.',
     boolean: 'Yes/No',
     number: 'Quantity',
     duration: 'Duration',
@@ -75,14 +75,14 @@ export const extra = {
     analysisPeriod: 'Periodo de análisis',
     chartInfo: 'Mostrar u ocultar información sobre {name}',
     consistencyInfo:
-      'La constancia va del 0 al 100 %. Los días activos la aumentan; los días sin actividad la reducen poco a poco. Se mantiene entre periodos.\n\nDesde cero, 13 días activos seguidos alcanzan el 50 %. Tras 13 días sin actividad, la puntuación se reduce a la mitad. Solo cuentan los valores mayores que cero, en ambos modos de análisis.\n\nEl resumen sobre la gráfica siempre se refiere a hoy.',
+      'La constancia va del 0 al 100 %. Los días activos la aumentan; los días sin actividad la reducen poco a poco. Se mantiene entre periodos.\n\nDesde cero, 13 días activos seguidos alcanzan el 50 %. Tras 13 días sin actividad, la puntuación se reduce a la mitad. Solo cuentan los valores mayores que cero, en ambos modos de análisis.\n\nEl resumen compara la puntuación de hoy con la de hace 30 y 365 días en puntos porcentuales. Toca un punto para ver la fecha y la puntuación.',
     historyInfo:
       'Cada barra muestra la actividad registrada en un periodo.\n\nCantidad y Duración suman los valores guardados. Actividad cuenta los días con registro, incluido el cero. Sí/No cuenta los días marcados como «Sí».\n\nElige Día, Semana, Mes, Trimestre o Año en esta tarjeta. Las semanas van de lunes a domingo y se etiquetan con su fecha de inicio. Desliza horizontalmente para consultar fechas anteriores. Cada trimestre se etiqueta con su mes inicial: ene, abr, jul, oct. El valor sobre cada barra es su total en la unidad indicada.\n\nLos colores identifican los hábitos seleccionados. Ningún registro se cuenta dos veces.',
     streaksInfo:
       'Muestra las cinco rachas más largas de días activos seguidos de todo el historial registrado, hasta hoy.\n\nCada barra indica la fecha de inicio, la de fin y el número de días. Un día sin actividad interrumpe la racha.',
     frequencyInfo:
       'Muestra qué días de la semana tienes actividad con más frecuencia. Los círculos más grandes y oscuros indican una mayor proporción de días activos.\n\nCada columna representa un mes. El gráfico muestra al menos los últimos 12 meses y se amplía hasta el primer mes con registros.\n\nSe tiene en cuenta todo el historial, incluidos los hábitos hijos. Las fechas futuras quedan excluidas.',
-    homeEmpty: 'Tus hábitos empiezan aquí. Toca + para añadir el primero.',
+    homeEmpty: 'Abre el menú ⋯ y elige Añadir hábito para empezar.',
     boolean: 'Marcar sí/no',
     number: 'Cantidad',
     duration: 'Duración',

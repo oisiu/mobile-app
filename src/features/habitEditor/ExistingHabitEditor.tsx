@@ -58,10 +58,11 @@ export function ExistingHabitEditor(props: ExistingEditorProps) {
         c={c}
       />
       <ChildList
+        rootId={root.id}
+        rootName={editor.name}
         type={editor.type}
         nodes={editor.nodes}
         setNodes={editor.setNodes}
-        onAdd={editor.add}
         onRemove={editor.remove}
         c={c}
       />

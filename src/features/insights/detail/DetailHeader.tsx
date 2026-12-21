@@ -1,13 +1,15 @@
 import type { Habit } from '@/domain/types';
+import { HabitActionsMenu } from '@/features/HabitActionsMenu';
 import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, TouchableOpacity, View } from 'react-native';
+import { Pressable, TouchableOpacity, View } from 'react-native';
 import { s, type Palette } from '../detailStyles';
 
 type Props = {
   root: Habit;
+  ancestors: string;
   storedType: Habit['type'];
   booleanView: boolean;
   onAnalysisModeChange: (value: boolean) => void;
@@ -19,6 +21,7 @@ type Props = {
 
 export function DetailHeader({
   root,
+  ancestors,
   storedType,
   booleanView,
   onAnalysisModeChange,
@@ -39,32 +42,25 @@ export function DetailHeader({
         >
           {({ pressed }) => <Ionicons name="chevron-back" size={16} color={pressed ? c.text : c.muted} />}
         </Pressable>
-        <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
-          {root.emoji} {root.name}
-        </Text>
-        <Pressable
-          disabled={navigationPending}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('edit')} ${root.name}`}
-          accessibilityState={{ busy: editing, disabled: navigationPending }}
-          onPress={onEdit}
-          style={({ pressed }) => [s.editButton, { backgroundColor: pressed ? c.soft : 'transparent' }]}
-        >
-          {({ pressed }) =>
-            editing ? (
-              <ActivityIndicator size="small" color={c.accent} />
-            ) : (
-              <Ionicons name="pencil-outline" size={16} color={pressed ? c.text : c.muted} />
-            )
-          }
-        </Pressable>
+        <View style={{ flex: 1, gap: 2 }}>
+          {!!ancestors && <Text style={{ color: c.muted, fontSize: 13 }}>{ancestors}</Text>}
+          <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
+            {root.emoji} {root.name}
+          </Text>
+        </View>
+        <HabitActionsMenu
+          key={root.id}
+          habit={root}
+          editing={editing}
+          navigationPending={navigationPending}
+          onEdit={onEdit}
+        />
       </View>
-      <Text style={[s.subtitle, { color: c.muted }]}>{t('detailIntro')}</Text>
       {storedType !== 'boolean' && (
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel={t('analysisView')}
-          style={[s.periodControls, { backgroundColor: c.soft, marginTop: 0, marginBottom: 16 }]}
+          style={[s.periodControls, { backgroundColor: c.soft, marginTop: 8, marginBottom: 0 }]}
         >
           {[false, true].map(boolean => {
             const selected = boolean === booleanView,

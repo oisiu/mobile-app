@@ -10,16 +10,17 @@ import { memo, type Dispatch, type SetStateAction } from 'react';
 import { Animated, TouchableOpacity, View } from 'react-native';
 import { CategoryDragHandle } from './CategoryDragHandle';
 import { HomeDayCells } from './HomeDayCells';
-import type { HomeHabitItem } from './homeMatrix';
+import { homeGroupGap, type HomeHabitItem } from './homeMatrix';
 import { s, type Palette } from './homeStyles';
-import type { useHomeOrdering } from './useHomeOrdering';
+import { rowOffset, type useHomeOrdering } from './useHomeOrdering';
 
 type Props = {
   item: HomeHabitItem;
-  tree: HabitNode[];
   habits: Habit[];
   expanded: Set<string>;
   setExpanded: Dispatch<SetStateAction<Set<string>>>;
+  reordering: boolean;
+  onReorder?: () => void;
   ordering: ReturnType<typeof useHomeOrdering>;
   pending: string | null;
   push: (href: string) => void;
@@ -37,11 +38,12 @@ type Props = {
 };
 export const HomeHabitRow = memo(function HomeHabitRow({
   item,
-  tree,
   habits,
   expanded,
   setExpanded,
   ordering,
+  reordering,
+  onReorder,
   pending,
   push,
   today,
@@ -56,29 +58,30 @@ export const HomeHabitRow = memo(function HomeHabitRow({
   onToggle,
   onBranch,
 }: Props) {
-  const { habit: h, depth, rootId, groupEnd } = item,
+  const { habit: h, depth, siblings, index, groupEnd } = item,
     { drag } = ordering;
+  const handle = reordering && siblings.length > 1;
+  const dragging = drag && item.top >= drag.source.top && item.top < drag.source.bottom;
+  const offset = drag ? rowOffset(item, drag) : 0;
   const backgroundColor = depthBackground(c.card, c.soft, depth);
   const href = habitRoutePath('insight', h.id);
+  // Keep the native parent stable when a drag first applies a transform.
   return (
     <View
+      collapsable={false}
       style={[
         s.habitGroup,
         {
           backgroundColor: c.card,
-          marginBottom: groupEnd ? 6 : 0,
-          ...(drag && rootId === drag.id
-            ? { transform: [{ translateY: drag.dy }], zIndex: 10, elevation: 4, opacity: 0.9 }
-            : {}),
-          ...(drag && depth === 0 && tree[drag.target]?.id === h.id && drag.id !== h.id
-            ? { borderTopWidth: 2, borderTopColor: c.accent }
-            : {}),
+          marginBottom: groupEnd ? homeGroupGap : 0,
+          ...(offset ? { transform: [{ translateY: offset }] } : {}),
+          ...(dragging ? { zIndex: 10, elevation: 4, opacity: 0.9 } : {}),
         },
       ]}
     >
       <View style={[s.row, { backgroundColor, marginBottom: 0 }]}>
         <View style={[s.frozenLabel, { backgroundColor }]}>
-          {depth === 0 && tree.length > 1 && (
+          {handle && (
             <CategoryDragHandle
               name={h.name}
               color={c.muted}
@@ -87,12 +90,7 @@ export const HomeHabitRow = memo(function HomeHabitRow({
               onMove={ordering.moveDrag}
               onEnd={ordering.finishDrag}
               onCancel={ordering.cancelDrag}
-              onStep={direction =>
-                void ordering.reorder(
-                  h.id,
-                  Math.max(0, Math.min(tree.length - 1, tree.findIndex(item => item.id === h.id) + direction)),
-                )
-              }
+              onStep={direction => void ordering.reorder(h.id, index + direction)}
             />
           )}
           <View
@@ -107,12 +105,14 @@ export const HomeHabitRow = memo(function HomeHabitRow({
             }}
           />
           <TouchableOpacity
-            disabled={pending !== null}
+            disabled={reordering || pending !== null}
             accessibilityRole="button"
-            accessibilityLabel={`${t('openInsights')} ${h.name}`}
-            accessibilityState={{ busy: pending === href, disabled: pending !== null }}
-            onPress={() => push(href)}
-            style={[s.label, { paddingLeft: (depth === 0 && tree.length > 1 ? 0 : 20) + Math.min(depth, 4) * 6 }]}
+            accessibilityLabel={reordering ? h.name : `${t('openInsights')} ${h.name}`}
+            accessibilityHint={!reordering && onReorder ? t('reorderShortcut') : undefined}
+            onLongPress={onReorder}
+            accessibilityState={{ busy: pending === href, disabled: reordering || pending !== null }}
+            onPress={reordering ? undefined : () => push(href)}
+            style={[s.label, { paddingLeft: (reordering ? (handle ? 0 : 36) : 10) + Math.min(depth, 4) * 6 }]}
           >
             <Text style={s.emoji}>{h.emoji}</Text>
             <Text numberOfLines={1} style={[s.name, { color: c.text, fontSize: 13 - Math.min(depth, 4) }]}>
@@ -136,7 +136,12 @@ export const HomeHabitRow = memo(function HomeHabitRow({
             </TouchableOpacity>
           )}
         </View>
-        <View style={[s.dateViewport, { width: dayWidth * HOME_VISIBLE_DAYS }]}>
+        <View
+          pointerEvents={reordering ? 'none' : 'auto'}
+          accessibilityElementsHidden={reordering}
+          importantForAccessibility={reordering ? 'no-hide-descendants' : 'auto'}
+          style={[s.dateViewport, { width: dayWidth * HOME_VISIBLE_DAYS, opacity: reordering ? 0.45 : 1 }]}
+        >
           <Animated.View
             style={[s.dateTrack, { width: historyDays * dayWidth, transform: [{ translateX: dateTrackX }] }]}
           >
