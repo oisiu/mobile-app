@@ -25,6 +25,7 @@ type Options = {
 export function useRetryableEntryWrite() {
   const { changeEntry } = useApp();
   const busy = useRef(false);
+  const instantCells = useRef(new Set<string>());
   const committed = useRef<EntryRequest | null>(null);
   const [savingDate, setSavingDate] = useState<string | null>(null);
   const [needsRefresh, setNeedsRefresh] = useState(false);
@@ -38,12 +39,17 @@ export function useRetryableEntryWrite() {
   const run = useCallback(
     async (request: EntryRequest, { retryable = true, quiet = false }: Options = {}) => {
       if (busy.current) return false;
-      busy.current = true;
+      // Instant Home checks have no shared editor. The provider serializes different cells.
+      const cell = quiet && !retryable ? JSON.stringify([request.habitId, request.date]) : null;
+      if (cell) {
+        if (committed.current || instantCells.current.has(cell)) return false;
+        instantCells.current.add(cell);
+      } else busy.current = true;
       const operation = committed.current ?? request;
       if (!quiet) setSavingDate(operation.date);
       try {
         await changeEntry(operation.habitId, operation.date, operation.value);
-        reset();
+        if (!cell) reset();
         return true;
       } catch (error) {
         if (error instanceof EntryRefreshError && retryable) {
@@ -53,7 +59,8 @@ export function useRetryableEntryWrite() {
         Alert.alert(entryErrorTitle(error), error instanceof Error ? error.message : String(error));
         return false;
       } finally {
-        busy.current = false;
+        if (cell) instantCells.current.delete(cell);
+        else busy.current = false;
         if (!quiet) setSavingDate(null);
       }
     },
@@ -63,7 +70,7 @@ export function useRetryableEntryWrite() {
   return {
     run,
     reset,
-    /** True while a write is in flight; safe to read inside event handlers. */
+    /** True while the shared editor is locked; safe to read inside event handlers. */
     isBusy: useCallback(() => busy.current, []),
     /** The request waiting for a refresh-only retry, if any. */
     pending: useCallback(() => committed.current, []),

@@ -1,5 +1,5 @@
 import { buildScoreWindow, InsightWindow, TimeBucket } from './analytics';
-import { Entry } from './types';
+import { ActivityEntry } from './types';
 import { addDays, addMonths } from '../utils/dates';
 
 export type DetailPeriod = 'week' | 'month' | 'quarter' | 'year' | 'all';
@@ -7,7 +7,7 @@ export function buildDetailWindow(
   period: DetailPeriod,
   anchor: string,
   today: string,
-  entries: Entry[],
+  entries: ActivityEntry[],
 ): InsightWindow {
   if (period === 'week' || period === 'month') return buildScoreWindow(period, anchor, today);
   const buckets: TimeBucket[] = [],

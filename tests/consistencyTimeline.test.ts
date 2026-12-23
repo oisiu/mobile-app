@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { buildTimelineBuckets } from '../src/domain/chartTimeline';
+import { buildTimelineBuckets, createTimelineReader } from '../src/domain/chartTimeline';
 
 it('uses numeric day labels across month and leap-year boundaries', () => {
   const buckets = buildTimelineBuckets('day', '2024-03-02', 4);
@@ -53,3 +53,15 @@ it('groups Monday–Sunday weeks across years and excludes days after today', ()
   expect(buildTimelineBuckets('week', '2026-01-05', 1)[0].dates.size).toBe(1);
   expect(buildTimelineBuckets('week', '2026-01-04', 1)[0].dates.size).toBe(7);
 });
+
+it.each(['day', 'week', 'month', 'quarter', 'year'] as const)(
+  'only creates missing %s periods when extending a timeline',
+  scale => {
+    const read = createTimelineReader(scale, '2024-03-02');
+    const first = read(3);
+    const extended = read(6);
+    expect(extended).toEqual(buildTimelineBuckets(scale, '2024-03-02', 6));
+    expect(extended[3]).toBe(first[0]);
+    expect(read(3)).toEqual(first);
+  },
+);

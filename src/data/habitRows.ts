@@ -1,4 +1,4 @@
-import type { Entry, Habit, HabitType } from '@/domain/types';
+import type { ActivityEntry, Entry, Habit, HabitType } from '@/domain/types';
 import { makeId } from '@/utils/id';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
@@ -19,7 +19,7 @@ interface HabitRow {
   updated_at: string;
 }
 
-interface EntryRow {
+export interface EntryRow {
   id: string;
   habit_id: string;
   value: number;
@@ -61,21 +61,78 @@ function toHabit(row: HabitRow): Habit {
   };
 }
 
-function toEntry(row: EntryRow): Entry {
-  return {
-    id: row.id,
-    habitId: row.habit_id,
+function shared(pool: Map<string, string>, value: string) {
+  const known = pool.get(value);
+  if (known !== undefined) return known;
+  pool.set(value, value);
+  return value;
+}
+
+// Scope string pools to a single read so deleted data is never pinned by the repository.
+export function fullEntries(rows: EntryRow[]): Entry[] {
+  const ids = new Map<string, string>(),
+    dates = new Map<string, string>(),
+    zones = new Map<string, string>();
+  return rows.map(row => {
+    const createdAt = row.created_at;
+    const updatedAt = row.updated_at === createdAt ? createdAt : row.updated_at;
+    return {
+      id: row.id,
+      habitId: shared(ids, row.habit_id),
+      value: row.value,
+      occurredAt:
+        row.occurred_at === updatedAt ? updatedAt : row.occurred_at === createdAt ? createdAt : row.occurred_at,
+      localDate: shared(dates, row.local_date),
+      timezone: shared(zones, row.timezone),
+      createdAt,
+      updatedAt,
+    };
+  });
+}
+
+// Read only fields used for display and aggregation, including explicit zeroes.
+export async function loadActivity(db: SQLiteDatabase, from?: string, to?: string): Promise<ActivityEntry[]> {
+  const columns = 'SELECT habit_id AS habitId,local_date AS localDate,value FROM entries';
+  const rows =
+    from && to
+      ? await db.getAllAsync<ActivityEntry>(columns + ' WHERE local_date BETWEEN ? AND ?', [from, to])
+      : await db.getAllAsync<ActivityEntry>(columns);
+  const ids = new Map<string, string>(),
+    dates = new Map<string, string>();
+  return rows.map(row => ({
+    habitId: shared(ids, row.habitId),
+    localDate: shared(dates, row.localDate),
     value: row.value,
-    occurredAt: row.occurred_at,
-    localDate: row.local_date,
-    timezone: row.timezone,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
+  }));
+}
+
+export async function loadBranchEntries(db: SQLiteDatabase, rootId: string) {
+  const rows = await db.getAllAsync<EntryRow>(
+    `WITH RECURSIVE branch(id) AS (
+       SELECT id FROM habits WHERE id=?
+       UNION SELECT h.id FROM habits h JOIN branch b ON h.parent_id=b.id
+     ) SELECT * FROM entries WHERE habit_id IN (SELECT id FROM branch)`,
+    [rootId],
+  );
+  return fullEntries(rows);
 }
 
 export async function loadHabits(db: SQLiteDatabase): Promise<Habit[]> {
   const rows = await db.getAllAsync<HabitRow>('SELECT * FROM habits ORDER BY parent_id,sort_order');
+  return rows.map(toHabit);
+}
+
+/** An entry needs its ancestor chain for archive checks and its direct children for General routing. */
+export async function loadEntryHabits(db: SQLiteDatabase, id: string): Promise<Habit[]> {
+  const rows = await db.getAllAsync<HabitRow>(
+    `WITH RECURSIVE lineage(id, parent_id) AS (
+       SELECT id, parent_id FROM habits WHERE id = ?
+       UNION
+       SELECT h.id, h.parent_id FROM habits h JOIN lineage ON h.id = lineage.parent_id
+     )
+     SELECT * FROM habits WHERE id IN (SELECT id FROM lineage) OR parent_id = ?`,
+    [id, id],
+  );
   return rows.map(toHabit);
 }
 
@@ -84,7 +141,7 @@ export async function loadEntries(db: SQLiteDatabase, from?: string, to?: string
     from && to
       ? await db.getAllAsync<EntryRow>('SELECT * FROM entries WHERE local_date BETWEEN ? AND ?', [from, to])
       : await db.getAllAsync<EntryRow>('SELECT * FROM entries');
-  return rows.map(toEntry);
+  return fullEntries(rows);
 }
 
 export async function insertHabit(db: SQLiteDatabase, habit: NewHabit): Promise<void> {

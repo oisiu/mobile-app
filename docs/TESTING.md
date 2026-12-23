@@ -22,7 +22,8 @@ Run from the repository root before handoff:
 The [suite](../tests/) is the source of truth for what is covered. It exercises:
 
 - Domain rules: trees, aggregation, analytics, thresholds, type conversion, and import validation.
-- Real SQLite migrations, upgrades/rollback, and transactional hierarchy writes.
+- Real SQLite migrations, upgrades/rollback, transactional hierarchy writes, and full-record backup round trips after historical edits.
+- Ten years of compact history compared with full SQLite records across progress, strength, overview, Activity mode, History, Frequency and Calendar.
 - Provider snapshot ordering, committed-write recovery, and appearance persistence.
 - Mocked-native UI: Home timeline, branch day editor, habit editor, calendars, Insights loading, popovers, hidden categories, and transfers.
 - Localization: catalog checks require matching English/Spanish key and interpolation-token sets, including zero values, missing parameters, and unsupported-locale fallback.

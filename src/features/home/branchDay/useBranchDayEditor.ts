@@ -1,6 +1,8 @@
+import { useHistoryRange } from '@/features/useHistoryRange';
+import { entryIndex } from '@/domain/entryIndex';
 import { branchRecords, validBranchDate } from '@/domain/branchDay';
 import { sanitizeDecimalInput } from '@/domain/entries';
-import type { Habit } from '@/domain/types';
+import type { Entry, Habit } from '@/domain/types';
 import { useApp } from '@/features/AppProvider';
 import { EntryRefreshError, entryErrorTitle } from '@/features/entryWriteError';
 import {
@@ -17,10 +19,10 @@ import { Alert } from 'react-native';
 export type BranchRecord = ReturnType<typeof branchRecords>[number];
 export type BranchConflict = BranchRecord & { destinationValue: number };
 
-export function useBranchDayEditor(habit: Habit, date: string, onClose: () => void) {
+export function useBranchDayEditor(habit: Habit, date: string, onClose: () => void, reviewed: Entry[]) {
   const { habits, entries, changeEntry, changeBranchDay, palette } = useApp();
   // Keep the reviewed snapshot stable until the dialog closes or retries publication.
-  const [records] = useState(() => branchRecords(habits, entries, habit, date));
+  const [records] = useState(() => branchRecords(habits, reviewed, habit, date));
   const [drafts, setDrafts] = useState(() =>
     records.map(record => calendarDraft(record.habit, date, record.entry.value)),
   );
@@ -35,6 +37,7 @@ export function useBranchDayEditor(habit: Habit, date: string, onClose: () => vo
   const directCommitted = useRef<{ value: number | null } | null>(null);
   const locked = saving || refreshOnly;
   const target = moving ? destination : date;
+  const targetReady = useHistoryRange(target);
   const edits = records.map((record, index) => ({
     id: record.entry.id,
     value: removed.has(record.entry.id) ? null : calendarInputValue(record.habit, drafts[index]),
@@ -46,8 +49,8 @@ export function useBranchDayEditor(habit: Habit, date: string, onClose: () => vo
       ? []
       : records.flatMap((record, index) => {
           if (edits[index].value === null) return [];
-          const conflict = entries.find(entry => entry.habitId === record.entry.habitId && entry.localDate === target);
-          return conflict ? [{ ...record, destinationValue: conflict.value }] : [];
+          const conflict = entryIndex(entries).records.get(record.entry.habitId)?.get(target)?.value;
+          return conflict !== undefined ? [{ ...record, destinationValue: conflict }] : [];
         });
   const original =
     habit.type === 'boolean'
@@ -58,7 +61,9 @@ export function useBranchDayEditor(habit: Habit, date: string, onClose: () => vo
       ? Number(edits.some(edit => (edit.value ?? 0) > 0))
       : edits.reduce((sum, edit) => sum + (edit.value ?? 0), 0);
   const saveDisabled =
-    saving || (!refreshOnly && (!changed || invalid || !validBranchDate(target) || conflictRecords.length > 0));
+    saving ||
+    !targetReady ||
+    (!refreshOnly && (!changed || invalid || !validBranchDate(target) || conflictRecords.length > 0));
 
   const reportError = (error: unknown) =>
     Alert.alert(entryErrorTitle(error), error instanceof Error ? error.message : String(error));
@@ -71,7 +76,7 @@ export function useBranchDayEditor(habit: Habit, date: string, onClose: () => vo
     } else onClose();
   };
   const save = async () => {
-    if (busy.current) return;
+    if (!targetReady || busy.current) return;
     if (!refreshOnly && invalid) return Alert.alert(t('invalidNumber'));
     if (!refreshOnly && !validBranchDate(target)) return Alert.alert(t('branchDateError'));
     if (!refreshOnly && conflictRecords.length) return;
@@ -189,6 +194,7 @@ export function useBranchDayEditor(habit: Habit, date: string, onClose: () => vo
     original,
     total,
     saveDisabled,
+    targetReady,
     directEditor,
     close,
     save,

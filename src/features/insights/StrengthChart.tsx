@@ -1,12 +1,12 @@
 import { BucketSize, TimeBucket } from '@/domain/analytics';
-import { habitStrength, strengthSummary } from '@/domain/habitStrength';
-import { Entry, Habit } from '@/domain/types';
+import { createStrengthReader, strengthSummary } from '@/domain/habitStrength';
+import { ActivityEntry, Habit } from '@/domain/types';
 import { t } from '@/i18n';
 import { light } from '@/theme';
 import { Text } from '@/theme/Typography';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { AXIS_WIDTH, StrengthAxis, createStrengthPlot, timelineSlot, percent } from './StrengthPlot';
+import { AXIS_WIDTH, StrengthAxis, createStrengthPlot, strengthGeometry, timelineSlot, percent } from './StrengthPlot';
 import { useRevealAnimation } from '@/features/useRevealAnimation';
 import { dateLabel } from './calendarLabels';
 import { PLOT_HEIGHT } from './chartShared';
@@ -17,7 +17,7 @@ type Props = {
   habit: Habit;
   selected: { habit: Habit; color: string }[];
   habits: Habit[];
-  entries: Entry[];
+  entries: ActivityEntry[];
   today: string;
   buckets: TimeBucket[];
   bucketSize: BucketSize;
@@ -75,17 +75,24 @@ export function StrengthChart({
     () => (showSummary && !loading ? strengthSummary(habit, habits, entries, today) : null),
     [showSummary, loading, habit, habits, entries, today],
   );
-  const series = useMemo(
-    () =>
-      loading ? [] : selected.map(item => ({ ...item, values: habitStrength(item.habit, habits, entries, buckets) })),
-    [loading, selected, habits, entries, buckets],
+  const readers = useMemo(
+    () => (loading ? [] : selected.map(item => ({ item, read: createStrengthReader(item.habit, habits, entries) }))),
+    [loading, selected, habits, entries],
   );
-  const timelineScroll = useTimelineScroll(buckets, onLoadEarlier);
+  const series = useMemo(
+    () => readers.map(({ item, read }) => ({ ...item, values: read(buckets) })),
+    [readers, buckets],
+  );
   const tileWindow = useTimelineTiles();
   const drawProgress = useDrawProgress(animateEntrance, loading);
 
   const count = buckets.length;
   const plotWidth = timeline ? Math.max(width, count * timelineSlot(bucketSize) + 56) : width;
+  const timelineScroll = useTimelineScroll(
+    buckets,
+    onLoadEarlier,
+    strengthGeometry(plotWidth, count, bucketSize, timeline),
+  );
   const renderPlot = createStrengthPlot({
     buckets,
     bucketSize,

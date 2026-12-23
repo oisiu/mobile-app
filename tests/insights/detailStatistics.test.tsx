@@ -1,7 +1,7 @@
-import { state, habit, renderer, mount, render, press, button } from '../support/screenHarness';
+import { state, habit, render, press, button } from '../support/screenHarness';
 import React from 'react';
 import { act } from 'react-test-renderer';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import InsightDetailScreen from '../../src/features/insights/InsightDetailScreen';
 import { t } from '../../src/i18n';
 
@@ -11,7 +11,6 @@ it.each([
 ])(
   'keeps Frequency weekdays fixed and opens at the latest month with history from %s',
   async (firstDate, count, firstLabel) => {
-    const scrollToEnd = vi.fn();
     state.app = {
       ...state.app,
       entries: [
@@ -27,37 +26,33 @@ it.each([
         },
       ],
     };
-    await act(async () => {
-      mount(<InsightDetailScreen />, { createNodeMock: () => ({ scrollToEnd }) });
-    });
-    const root = renderer.root;
+    const root = await render(<InsightDetailScreen />);
     await act(async () =>
       root
         .findAllByType('ScrollView' as React.ElementType)[0]
         .props.onScroll({ nativeEvent: { contentOffset: { y: 800 } } }),
     );
     const frequency = root.find(node => typeof node.type === 'function' && node.type.name === 'Frequency'),
-      scroll = frequency.findByType('ScrollView' as React.ElementType);
-    expect(scrollToEnd).toHaveBeenCalledWith({ animated: false });
+      scroll = frequency.find(node => node.props.inverted && node.props.data);
+    expect(scroll.props.data).toHaveLength(count);
+    expect(scroll.props.getItemLayout(null, count - 1)).toEqual({
+      length: 40,
+      offset: 40 * (count - 1),
+      index: count - 1,
+    });
+    const oldest = scroll.props.renderItem({ item: count - 1 });
+    expect(oldest.props.children[1].props.children).toBe(firstLabel);
     const weekdays = Array.from({ length: 7 }, (_, i) =>
       new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(2024, 0, 1 + i)),
     );
     const labels = scroll.findAllByType('Text' as React.ElementType).map(node => node.props.children);
-    expect(labels).toHaveLength(count);
-    expect(labels[0]).toBe(firstLabel);
-    expect(labels.at(-1)).toBe('Sep');
+    expect(labels).toHaveLength(8);
+    expect(labels[0]).toBe('Sep');
     const axis = scroll
       .parent!.findAllByType('View' as React.ElementType)
       .find(node => node.props.style?.width === 48)!;
     expect(axis.findAllByType('Text' as React.ElementType).map(node => node.props.children)).toEqual(weekdays);
     expect(scroll.parent!.children.indexOf(axis)).toBeGreaterThan(scroll.parent!.children.indexOf(scroll));
-    expect(scroll.props.contentContainerStyle).toMatchObject({ flexGrow: 1, justifyContent: 'flex-end' });
-    scrollToEnd.mockClear();
-    await act(async () => {
-      scroll.props.onLayout();
-      scroll.props.onContentSizeChange();
-    });
-    expect(scrollToEnd).toHaveBeenCalledTimes(2);
   },
 );
 
@@ -103,12 +98,17 @@ it('uses complete history for streaks and monthly frequency without including fu
           node.props.style?.fontWeight === '800',
       )
       .map(node => node.props.children);
-  const frequencyLabels = () =>
-    root
-      .findAll(
-        node => node.type === ('View' as React.ElementType) && node.props.accessibilityLabel?.match(/: \d+ \/ \d+ /),
-      )
-      .map(node => node.props.accessibilityLabel as string);
+  // Visit every virtual column to check totals across the entire range.
+  const frequencyLabels = (): string[] => {
+    const list = root.find(node => node.props.inverted && node.props.data);
+    return list.props.data.flatMap((item: number) =>
+      list.props
+        .renderItem({ item })
+        .props.children[0].map(
+          (cell: React.ReactElement<{ accessibilityLabel: string }>) => cell.props.accessibilityLabel,
+        ),
+    );
+  };
   const frequencyTotal = () =>
     frequencyLabels().reduce((sum, label) => sum + Number(label.match(/: (\d+) \/ /)![1]), 0);
   expect(streakCounts()).toEqual([4, 2]);

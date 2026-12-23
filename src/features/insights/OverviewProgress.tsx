@@ -7,14 +7,12 @@ import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-nat
 import type { Palette } from './detailStyles';
 
 type Overview = ReturnType<typeof buildInsightsOverview>;
-type Props = {
+type SummaryProps = {
   c: Palette;
   period: OverviewPeriod;
   summary: Overview['summary'];
+  comparisonReady?: boolean;
   elapsedDays: number;
-  roots: (Overview['ranked'][number] & { color: string })[];
-  pending: string | null;
-  push: (href: string) => void;
 };
 
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
@@ -32,31 +30,16 @@ function formatTrend(trend: number | null, c: Palette) {
 
 const comparison = { week: 'vsWeek', month: 'vsMonth', year: 'vsYear' } as const;
 
-export function OverviewProgress({ c, period, summary, elapsedDays, roots, pending, push }: Props) {
-  if (!roots.length) return <Text style={{ color: c.muted, textAlign: 'center', padding: 20 }}>{t('empty')}</Text>;
+export function OverviewSummary({ c, period, summary, elapsedDays, comparisonReady = true }: SummaryProps) {
   const metrics: Metric[] = [
     { label: t('activeDays'), value: summary.active + '/' + elapsedDays },
-    { label: t('score'), value: summary.consistency + '%' },
-    { label: t(comparison[period]), ...formatTrend(summary.trend, c) },
+    { label: t('score'), value: summary.consistency === null ? null : summary.consistency + '%' },
+    { label: t(comparison[period]), ...(comparisonReady ? formatTrend(summary.trend, c) : { value: null }) },
   ];
-  return (
-    <>
-      <MetricStrip c={c} metrics={metrics} />
-      <View style={{ marginTop: 14 }}>
-        <ProgressRows
-          c={c}
-          roots={roots}
-          elapsedDays={elapsedDays}
-          pending={pending}
-          push={push}
-          title={t('habitProgress')}
-        />
-      </View>
-    </>
-  );
+  return <MetricStrip c={c} metrics={metrics} />;
 }
 
-type Metric = { label: string; value: string; color?: string; description?: string };
+type Metric = { label: string; value: string | null; color?: string; description?: string };
 export function MetricStrip({ c, metrics }: { c: Palette; metrics: Metric[] }) {
   return (
     <View style={[s.summary, { backgroundColor: c.card }]}>
@@ -64,12 +47,17 @@ export function MetricStrip({ c, metrics }: { c: Palette; metrics: Metric[] }) {
         <View
           key={label}
           accessible
-          accessibilityLabel={label + ', ' + (description ?? value)}
+          accessibilityState={value === null ? { busy: true } : undefined}
+          accessibilityLabel={label + ', ' + (description ?? value ?? t('loadingHistory'))}
           style={[s.metric, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}
         >
-          <Text adjustsFontSizeToFit numberOfLines={1} style={[s.value, { color: color ?? c.text }]}>
-            {value}
-          </Text>
+          {value === null ? (
+            <View style={{ width: 44, height: 23, backgroundColor: c.soft, borderRadius: 6 }} />
+          ) : (
+            <Text adjustsFontSizeToFit numberOfLines={1} style={[s.value, { color: color ?? c.text }]}>
+              {value}
+            </Text>
+          )}
           <Text style={[s.caption, { color: c.muted }]}>{label}</Text>
         </View>
       ))}
@@ -77,7 +65,11 @@ export function MetricStrip({ c, metrics }: { c: Palette; metrics: Metric[] }) {
   );
 }
 
-type RowProps = Pick<Props, 'c' | 'pending' | 'push' | 'elapsedDays'> & {
+type RowProps = {
+  c: Palette;
+  elapsedDays: number;
+  pending: string | null;
+  push: (href: string) => void;
   roots: { habit: Habit; active: number; trend: number | null; color: string }[];
   title: string;
   suffix?: string;
@@ -88,46 +80,61 @@ export function ProgressRows({ c, roots, title, elapsedDays, pending, push, suff
       <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
         {title}
       </Text>
-      {roots.map(({ habit, active, color, trend }) => {
-        const href = habitRoutePath('insight', habit.id) + suffix;
-        const busy = pending === href;
-        const indicator = !trend ? null : formatTrend(trend, c);
-        const count = active + '/' + elapsedDays;
-        return (
-          <TouchableOpacity
-            key={habit.id}
-            accessibilityRole="button"
-            accessibilityLabel={
-              `${t('openInsights')} ${habit.name}, ${t('activeDays')}: ${count}` +
-              (indicator ? ', ' + indicator.description : '')
-            }
-            accessibilityState={{ busy, disabled: pending !== null }}
-            disabled={pending !== null}
-            onPress={() => push(href)}
-            style={s.row}
-          >
-            <View style={s.line}>
-              <View style={[s.icon, { backgroundColor: color + '24' }]}>
-                {busy ? <ActivityIndicator color={c.accent} /> : <Text style={{ fontSize: 17 }}>{habit.emoji}</Text>}
-              </View>
-              <Text numberOfLines={1} style={[s.name, { color: c.text }]}>
-                {habit.name}
-              </Text>
-              {indicator && <Text style={[s.change, { color: indicator.color }]}>{indicator.value}</Text>}
-              <Text style={[s.count, { color: c.text }]}>{count}</Text>
-            </View>
-            <View style={[s.track, { backgroundColor: c.soft + '80' }]}>
-              <View
-                style={[
-                  s.fill,
-                  { backgroundColor: color, width: elapsedDays ? `${(100 * active) / elapsedDays}%` : '0%' },
-                ]}
-              />
-            </View>
-          </TouchableOpacity>
-        );
-      })}
+      {roots.map(item => (
+        <ProgressRow
+          key={item.habit.id}
+          item={item}
+          c={c}
+          elapsedDays={elapsedDays}
+          pending={pending}
+          push={push}
+          suffix={suffix}
+        />
+      ))}
     </View>
+  );
+}
+
+export function ProgressRow({
+  item: { habit, active, color, trend },
+  c,
+  elapsedDays,
+  pending,
+  push,
+  suffix = '',
+}: Omit<RowProps, 'roots' | 'title'> & { item: RowProps['roots'][number] }) {
+  const href = habitRoutePath('insight', habit.id) + suffix;
+  const busy = pending === href;
+  const indicator = !trend ? null : formatTrend(trend, c);
+  const count = active + '/' + elapsedDays;
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={
+        `${t('openInsights')} ${habit.name}, ${t('activeDays')}: ${count}` +
+        (indicator ? ', ' + indicator.description : '')
+      }
+      accessibilityState={{ busy, disabled: pending !== null }}
+      disabled={pending !== null}
+      onPress={() => push(href)}
+      style={s.row}
+    >
+      <View style={s.line}>
+        <View style={[s.icon, { backgroundColor: color + '24' }]}>
+          {busy ? <ActivityIndicator color={c.accent} /> : <Text style={{ fontSize: 17 }}>{habit.emoji}</Text>}
+        </View>
+        <Text numberOfLines={1} style={[s.name, { color: c.text }]}>
+          {habit.name}
+        </Text>
+        {indicator && <Text style={[s.change, { color: indicator.color }]}>{indicator.value}</Text>}
+        <Text style={[s.count, { color: c.text }]}>{count}</Text>
+      </View>
+      <View style={[s.track, { backgroundColor: c.soft + '80' }]}>
+        <View
+          style={[s.fill, { backgroundColor: color, width: elapsedDays ? `${(100 * active) / elapsedDays}%` : '0%' }]}
+        />
+      </View>
+    </TouchableOpacity>
   );
 }
 

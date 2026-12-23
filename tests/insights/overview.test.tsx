@@ -1,10 +1,13 @@
 import { state, habit, renderer, render, press, button } from '../support/screenHarness';
 import { light } from '../../src/theme';
+import { ContributionPie } from '../../src/features/insights/ContributionPie';
+import { OverviewSummary, ProgressRow } from '../../src/features/insights/OverviewProgress';
 import { HistoryChart } from '../../src/features/insights/HistoryChart';
 import { PieCategoryFilter } from '../../src/features/insights/PieCategoryFilter';
 import React from 'react';
 import { act } from 'react-test-renderer';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { AppState } from 'react-native';
 import { Habit } from '../../src/domain/types';
 import InsightDetailScreen from '../../src/features/insights/InsightDetailScreen';
 import { StrengthChart } from '../../src/features/insights/StrengthChart';
@@ -61,6 +64,13 @@ it('shows compact habit rows in saved order with active days over elapsed period
         node.findAll(child => child.type === ('Text' as React.ElementType) && child.props.children === label).length >
           0,
     )[0];
+  const sections = [OverviewSummary, ContributionPie, ProgressRow];
+  expect(
+    root
+      .findAll(node => sections.some(section => node.type === section))
+      .slice(0, 3)
+      .map(node => node.type),
+  ).toEqual(sections);
   await press(periodButton(t('week')));
   const rows = () =>
     root.findAll(
@@ -233,3 +243,34 @@ it.each([
     expect(value.props.style).toContainEqual({ color: light[color] });
   },
 );
+
+it('follows the current month on resume and retains a deliberately selected past month', async () => {
+  state.today = '2026-09-30';
+  const root = await render(<Insights />);
+  const elapsed = () => root.findByType(OverviewSummary).props.elapsedDays;
+  const resume = vi.mocked(AppState.addEventListener).mock.lastCall![1];
+  expect(elapsed()).toBe(30);
+  state.today = '2026-10-01';
+  await act(async () => resume('active'));
+  expect(elapsed()).toBe(1);
+  await press(button(root, t('previousPeriod')));
+  state.today = '2026-11-02';
+  await act(async () => resume('active'));
+  expect(elapsed()).toBe(30);
+});
+
+it('virtualizes a long progress list while retaining the summary and comparison charts', async () => {
+  const habits = Array.from({ length: 100 }, (_, i) => ({
+    ...habit,
+    id: 'habit-' + i,
+    name: 'Task ' + i,
+    sortOrder: i,
+  }));
+  state.app = { ...state.app, habits };
+  const root = await render(<Insights />);
+  const rows = root.findAllByType(ProgressRow);
+  expect(rows).toHaveLength(8);
+  expect(rows[7].props.item.habit.id).toBe('habit-7');
+  expect(root.findByType(OverviewSummary)).toBeDefined();
+  expect(root.findByType(StrengthChart).props.selected).toHaveLength(100);
+});

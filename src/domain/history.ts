@@ -1,7 +1,8 @@
+import { entryIndex } from './entryIndex';
 import { addDays, addMonths } from '../utils/dates';
 import { buildScoreWindow, InsightPeriod, InsightWindow, TimeBucket } from './analytics';
 import { descendants } from './tree';
-import { Entry, Habit } from './types';
+import { ActivityEntry, Habit } from './types';
 
 export function historyWeekLabel(start: string): string {
   const monday = new Date(`${start}T12:00:00Z`);
@@ -64,7 +65,16 @@ export function shiftHistoryAnchor(anchor: string, period: InsightPeriod, amount
   return `${String(Math.min(year, Number(today.slice(0, 4)))).padStart(4, '0')}-01-01`;
 }
 
-export function buildHistorySeries(selected: Habit[], habits: Habit[], entries: Entry[], buckets: TimeBucket[]) {
+export function buildHistorySeries(
+  selected: Habit[],
+  habits: Habit[],
+  entries: ActivityEntry[],
+  buckets: TimeBucket[],
+) {
+  return createHistoryReader(selected, habits, entries)(buckets);
+}
+
+export function createHistoryReader(selected: Habit[], habits: Habit[], entries: ActivityEntry[]) {
   const parents = new Set(habits.map(h => h.parentId));
   const unique = selected.filter((h, index) => selected.findIndex(item => item.id === h.id) === index);
   const branches = unique.map(habit => new Set([habit, ...descendants(habits, habit.id)].map(h => h.id)));
@@ -79,32 +89,37 @@ export function buildHistorySeries(selected: Habit[], habits: Habit[], entries: 
       });
       if (owner >= 0) owners.set(leaf.id, owner);
     });
-  const series = unique.map(habit => ({
-    habit,
-    records: buckets.map(() => [] as Entry[]),
-    values: buckets.map(() => 0),
-  }));
-  buckets.forEach((bucket, bucketIndex) => {
-    const days = new Map<string, Set<number>>();
-    entries.forEach(entry => {
-      const owner = owners.get(entry.habitId);
-      if (owner === undefined || !bucket.dates.has(entry.localDate)) return;
-      series[owner].records[bucketIndex].push(entry);
-      if (unique[owner].type !== 'boolean') series[owner].values[bucketIndex] += entry.value;
-      else if (entry.value > 0) {
-        const active = days.get(entry.localDate) ?? new Set<number>();
-        active.add(owner);
-        days.set(entry.localDate, active);
+  const byDate = entryIndex(entries).days;
+  const cache = new WeakMap<TimeBucket, { records: ActivityEntry[]; value: number }[]>();
+  const read = (bucket: TimeBucket) => {
+    const saved = cache.get(bucket);
+    if (saved) return saved;
+    const columns = unique.map(() => ({ records: [] as ActivityEntry[], value: 0 }));
+    for (const date of bucket.dates) {
+      const records = byDate.get(date);
+      if (!records) continue;
+      const active = new Set<number>();
+      for (const entry of records) {
+        const owner = owners.get(entry.habitId);
+        if (owner === undefined) continue;
+        columns[owner].records.push(entry);
+        if (unique[owner].type !== 'boolean') columns[owner].value += entry.value;
+        else if (entry.value > 0) active.add(owner);
       }
-    });
-    // Shared Boolean dates occupy one day in total, split among active segments.
-    days.forEach(active =>
-      active.forEach(owner => {
-        series[owner].values[bucketIndex] += 1 / active.size;
-      }),
-    );
-  });
-  return series;
+      // Shared Boolean dates occupy one day in total, split among active segments.
+      for (const owner of active) columns[owner].value += 1 / active.size;
+    }
+    cache.set(bucket, columns);
+    return columns;
+  };
+  return (buckets: TimeBucket[]) => {
+    const columns = buckets.map(read);
+    return unique.map((habit, index) => ({
+      habit,
+      records: columns.map(column => column[index].records),
+      values: columns.map(column => column[index].value),
+    }));
+  };
 }
 
 export function historyAxis(values: number[], type: Habit['type']) {

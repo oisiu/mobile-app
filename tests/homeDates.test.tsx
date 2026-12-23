@@ -204,3 +204,28 @@ it('restores the historical header offset when columns remount at the same width
   expect(mocks.setValue).toHaveBeenLastCalledWith(1500);
   expectVisible(30);
 });
+
+it('swipes values from the exact header offset and limits flicks to one extra page', async () => {
+  await setup();
+  await scroll(2.5);
+  timeline.valueSwipe.start();
+  timeline.valueSwipe.move(-35);
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 160, animated: false });
+  await scroll(3.2);
+  timeline.valueSwipe.move(-50);
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 175, animated: false });
+  timeline.valueSwipe.finish(-50, -3000);
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 425, animated: true });
+});
+
+it('stops value swipes at today and resets the swipe origin on a Today jump', async () => {
+  await setup();
+  await scroll(1);
+  timeline.valueSwipe.start();
+  timeline.valueSwipe.move(100);
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 0, animated: false });
+  await act(async () => timeline.goToToday());
+  timeline.valueSwipe.start();
+  timeline.valueSwipe.finish(-40, 0);
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 40, animated: false });
+});

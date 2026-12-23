@@ -1,6 +1,16 @@
+import { createHistoryLoader, covered } from '../src/features/provider/historyLoader';
+import { buildFrequency } from '../src/domain/frequency';
+import { buildTimelineBuckets } from '../src/domain/chartTimeline';
+import { buildHistorySeries } from '../src/domain/history';
+import { calendarActivity } from '../src/domain/calendarActivity';
+import { addDays } from '../src/utils/dates';
+import { buildInsightsOverview } from '../src/domain/insightsOverview';
+import { detailProgress } from '../src/domain/habitProgress';
+import { strengthSummary } from '../src/domain/habitStrength';
+import { booleanAnalysis } from '../src/domain/booleanAnalysis';
 import { describe, expect, it, vi } from 'vitest';
 import type { TreeDraftCreate, TreeDraftUpdate } from '../src/data/repository';
-import type { Entry, ExportData, Habit } from '../src/domain/types';
+import type { ActivityEntry, Entry, ExportData, Habit } from '../src/domain/types';
 import { validateImport } from '../src/domain/import';
 import { buildTree } from '../src/domain/tree';
 import { flatten, fromNode, type DraftNode } from '../src/features/habitEditor/draftTree';
@@ -234,4 +244,107 @@ describe('Root creation through a hierarchy save', () => {
     );
     expect((await repo.export()).habits).toEqual(before.habits);
   });
+});
+
+it('validates single entry writes without fetching the entire hierarchy', async () => {
+  const { repo } = await seeded();
+  const habits = vi.spyOn(repo, 'habits');
+  await repo.saveEntry({ habitId: 'second', localDate: date, value: 17 });
+  expect((await repo.entries(date, date)).find(item => item.habitId === 'second-general')?.value).toBe(17);
+  await repo.clearEntry('second', date);
+  expect(habits).not.toHaveBeenCalled();
+  expect((await repo.entries(date, date)).some(item => item.habitId === 'second-general')).toBe(false);
+  await expect(repo.saveEntry({ habitId: 'missing', localDate: date, value: 1 })).rejects.toThrow('Habit not found');
+});
+
+it('reconstructs ten years of SQLite history exactly after jumping to an older range', async () => {
+  const today = '2025-01-01',
+    cutoff = addDays(today, -59);
+  const data = branch();
+  data.entries = Array.from({ length: 3653 }, (_, i) => ({
+    ...entry('e' + i, i % 3 === 0 ? 'nested' : i % 3 === 1 ? 'first' : 'root-general', addDays(today, -i)),
+    value: i === 121 ? 0 : 1,
+  }));
+  const { repo } = await seeded(data);
+  const habits = await repo.habits();
+  const recent = await repo.activity(cutoff, today);
+  expect(recent).toHaveLength(60);
+  const latest = await repo.lastEntryThrough(addDays(cutoff, -1));
+  expect(latest).toBe(addDays(today, -60));
+  const loader = createHistoryLoader(repo, latest!);
+  const leap = '2016-02-29';
+  const stop = loader.request({ from: leap, to: leap });
+  let snapshot = await loader.step(recent);
+  expect(covered(snapshot!.gaps, leap)).toBe(true);
+  expect(covered(snapshot!.gaps, leap, today)).toBe(false);
+  stop();
+  const whole = (await repo.export()).entries;
+  expect(whole).toHaveLength(3653);
+  for (let i = 0; i < 50 && snapshot!.gaps.length; i++) {
+    const next = await loader.step(snapshot!.entries);
+    if (next) snapshot = next;
+  }
+  expect(snapshot!.gaps).toEqual([]);
+  const loaded = snapshot!.entries;
+  const byDay = (rows: ActivityEntry[]) => new Map(rows.map(e => [e.localDate, e]));
+  expect(byDay(loaded)).toEqual(byDay(whole.map(({ habitId, localDate, value }) => ({ habitId, localDate, value }))));
+  expect(loaded).toHaveLength(whole.length);
+  const root = habits.find(h => h.id === 'root')!;
+  const months = buildTimelineBuckets('month', today, 121);
+  const stats = (entries: ActivityEntry[]) => {
+    const activity = booleanAnalysis(habits, entries, root.id);
+    return [
+      detailProgress(root, [], habits, entries, today),
+      strengthSummary(root, habits, entries, today),
+      buildFrequency(root, habits, entries, months),
+      buildHistorySeries([root], habits, entries, months).map(series => series.values),
+      calendarActivity([root], habits, entries, [leap, today, addDays(today, -121)]),
+      buildInsightsOverview(habits, entries, today, 'year', '2020-03-01'),
+      detailProgress(
+        activity.habits.find(h => h.id === root.id)!,
+        [],
+        activity.habits,
+        activity.entries,
+        today,
+      ),
+    ];
+  };
+  expect(stats(loaded)).toEqual(stats(whole));
+  expect(detailProgress(root, [], habits, loaded, today).current).toBe(121);
+});
+
+it('keeps compact activity separate from editable records and preserves moved metadata in JSON backups', async () => {
+  const data = branch();
+  const old = '2013-04-19',
+    target = '2013-04-20';
+  const original = {
+    ...entry('historic', 'nested', old),
+    value: 0,
+    occurredAt: '2013-04-19T13:22:11Z',
+    timezone: 'Europe/Madrid',
+    createdAt: '2013-04-19T15:22:11Z',
+    updatedAt: '2013-05-01T10:00:00Z',
+  };
+  data.entries.push(original);
+  const { repo } = await seeded(data);
+  const activity = await repo.activity(old, old);
+  expect(activity).toEqual([{ habitId: 'nested', value: 0, localDate: old }]);
+  expect((await repo.activity()).every(row => Object.keys(row).length === 3)).toBe(true);
+  const reviewed = await repo.entries(old, old);
+  expect(reviewed).toEqual([original]);
+  expect(await repo.branchEntries('second')).toEqual(expect.arrayContaining([original]));
+  expect((await repo.branchEntries('second')).every(row => row.habitId === 'nested')).toBe(true);
+  await repo.editBranchDay('second', old, reviewed, [{ id: original.id, value: 2.5 }], target);
+  expect(await repo.activity(old, target)).toEqual([{ habitId: 'nested', value: 2.5, localDate: target }]);
+  expect(activity[0].value).toBe(0);
+  await expect(repo.editBranchDay('second', old, reviewed, [{ id: original.id, value: 3 }], old)).rejects.toThrow(
+    'BRANCH_DAY_CHANGED',
+  );
+  const saved = await repo.export();
+  const moved = saved.entries.find(row => row.id === original.id)!;
+  expect(moved).toEqual({ ...original, value: 2.5, localDate: target, updatedAt: expect.any(String) });
+  expect(moved.updatedAt).not.toBe(original.updatedAt);
+  const copy = await openTestRepository();
+  await copy.repo.import(JSON.parse(JSON.stringify(saved)));
+  expect(await copy.repo.entries(target, target)).toEqual([moved]);
 });

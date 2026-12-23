@@ -7,14 +7,20 @@ import { View } from 'react-native';
 import type { Palette } from '../detailStyles';
 import { MetricStrip } from '../OverviewProgress';
 
-type Props = { progress: ReturnType<typeof detailProgress> | null; type: Habit['type']; c: Palette };
+type Props = {
+  currentReady: boolean;
+  complete: boolean;
+  progress: ReturnType<typeof detailProgress> | null;
+  type: Habit['type'];
+  c: Palette;
+};
 
-export function DetailSummary({ progress, type, c }: Props) {
+export function DetailSummary({ currentReady, complete, progress, type, c }: Props) {
   const streak = (count: number) => t(count === 1 ? 'oneStreakDay' : 'manyStreakDays', { count });
   const metrics = progress
     ? [
-        { label: t('currentStreak'), value: streak(progress.current) },
-        { label: t('bestStreak'), value: streak(progress.best) },
+        { label: t('currentStreak'), value: currentReady ? streak(progress.current) : null },
+        { label: t('bestStreak'), value: complete ? streak(progress.best) : null },
         {
           label: t('thisMonth'),
           value: progress.active + '/' + progress.elapsedDays,

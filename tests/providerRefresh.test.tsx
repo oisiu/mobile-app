@@ -141,3 +141,18 @@ it('continues queued refreshes after an earlier read fails', async () => {
   expect(current.entries).toEqual([record]);
   expect(current.habits).toEqual([entryHabit]);
 });
+
+it('publishes the known empty state after deletion without a fallible second read', async () => {
+  mocks.habits.mockResolvedValueOnce([entryHabit]);
+  mocks.entries.mockResolvedValueOnce([record]);
+  await act(async () => current.refresh());
+  expect(current.entries).toHaveLength(1);
+  mocks.habits.mockClear();
+  mocks.entries.mockClear();
+  await act(async () => current.refresh('deleted'));
+  expect(current.entries).toEqual([]);
+  expect(current.habits).toEqual([]);
+  expect(current.gaps).toEqual([]);
+  expect(mocks.habits).not.toHaveBeenCalled();
+  expect(mocks.entries).not.toHaveBeenCalled();
+});

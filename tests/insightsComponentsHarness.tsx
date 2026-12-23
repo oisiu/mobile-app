@@ -6,11 +6,14 @@ import { light } from '../src/theme';
 
 const mocks = vi.hoisted(() => ({ app: {} as Record<string, unknown>, alert: vi.fn(), scrollToEnd: vi.fn() }));
 vi.mock('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove: vi.fn() }) },
   View: 'View',
   Text: 'Text',
   TouchableOpacity: 'Button',
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
+  FlatList: ({ data, renderItem }: { data: number[]; renderItem: (info: { item: number }) => React.ReactNode }) =>
+    React.createElement('List', { data }, ...data.slice(0, 8).map(item => renderItem({ item }))),
   Modal: 'Modal',
   Alert: { alert: mocks.alert },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },

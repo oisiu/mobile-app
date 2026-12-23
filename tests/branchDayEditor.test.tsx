@@ -42,7 +42,7 @@ let renderer: ReactTestRenderer;
 let editor: ReturnType<typeof useBranchDayEditor>;
 const close = vi.fn();
 function Harness() {
-  const current = useBranchDayEditor(root, date, close);
+  const current = useBranchDayEditor(root, date, close, mocks.app.entries as Entry[]);
   useLayoutEffect(() => {
     editor = current;
   });

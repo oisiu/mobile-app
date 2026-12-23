@@ -1,3 +1,4 @@
+import { habitsById } from './tree';
 import { Habit } from './types';
 
 export const habitColors = [
@@ -20,7 +21,7 @@ export function isHabitColor(value: unknown): value is HabitColor {
   return typeof value === 'string' && habitColors.includes(value as HabitColor);
 }
 export function inheritedHabitColor(habit: Habit, habits: Habit[]): HabitColor | null {
-  const byId = new Map(habits.map(item => [item.id, item])),
+  const byId = habitsById(habits),
     seen = new Set<string>();
   let current: Habit | undefined = habit;
   while (current && !seen.has(current.id)) {

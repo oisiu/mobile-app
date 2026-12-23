@@ -6,9 +6,9 @@ import { isLocalDate, validateEntry } from './entries';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
-export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
-export function assertImportFileSize(size: number | undefined): void {
-  if (size !== undefined && (!Number.isFinite(size) || size < 0 || size > MAX_IMPORT_FILE_BYTES))
+export const MAX_INLINE_IMPORT_BYTES = 5 * 1024 * 1024;
+export function assertInlineImportSize(size: number | undefined): void {
+  if (size !== undefined && (!Number.isFinite(size) || size < 0 || size > MAX_INLINE_IMPORT_BYTES))
     throw new Error('Import file is too large');
 }
 export function validateImport(raw: unknown): ExportData {
@@ -73,36 +73,45 @@ export function validateImport(raw: unknown): ExportData {
     )
       throw new Error('Invalid General child');
   }
-  const habitById = new Map(habits.map(h => [h.id, h])),
-    entryIds = new Set<string>(),
-    days = new Set<string>();
-  for (const e of entries) {
-    if (
-      !isRecord(e) ||
-      !isNonEmptyString(e.id) ||
-      !isNonEmptyString(e.habitId) ||
-      !isNonEmptyString(e.occurredAt) ||
-      !isNonEmptyString(e.timezone) ||
-      !isNonEmptyString(e.createdAt) ||
-      !isNonEmptyString(e.updatedAt)
-    )
-      throw new Error('Invalid entry');
-    const h = habitById.get(e.habitId);
-    if (
-      !e.id ||
-      !h ||
-      children.has(e.habitId) ||
-      entryIds.has(e.id) ||
-      !isLocalDate(e.localDate) ||
-      validateEntry(h.type, e.value, e.localDate)
-    )
-      throw new Error('Invalid entry');
-    const k = `${e.habitId}:${e.localDate}`;
-    if (days.has(k)) throw new Error('Duplicate daily entry');
-    entryIds.add(e.id);
-    days.add(k);
-  }
+  entryPageValidator(habits)(entries);
   return d as ExportData;
+}
+
+// Reuse the validated tree across pages. SQLite checks uniqueness across the whole file.
+export function entryPageValidator(habits: Habit[]) {
+  const habitById = new Map(habits.map(h => [h.id, h]));
+  const parents = new Set(habits.map(h => h.parentId));
+  return (entries: Entry[]) => {
+    const entryIds = new Set<string>(),
+      days = new Set<string>();
+    for (const e of entries) {
+      if (
+        !isRecord(e) ||
+        !isNonEmptyString(e.id) ||
+        !isNonEmptyString(e.habitId) ||
+        !isNonEmptyString(e.occurredAt) ||
+        !isNonEmptyString(e.timezone) ||
+        !isNonEmptyString(e.createdAt) ||
+        !isNonEmptyString(e.updatedAt)
+      )
+        throw new Error('Invalid entry');
+      const h = habitById.get(e.habitId);
+      if (
+        !e.id ||
+        !h ||
+        parents.has(e.habitId) ||
+        entryIds.has(e.id) ||
+        !isLocalDate(e.localDate) ||
+        validateEntry(h.type, e.value, e.localDate)
+      )
+        throw new Error('Invalid entry');
+      const k = `${e.habitId}:${e.localDate}`;
+      if (days.has(k)) throw new Error('Duplicate daily entry');
+      entryIds.add(e.id);
+      days.add(k);
+    }
+    return entries;
+  };
 }
 const habitPayload = (h: Habit) =>
   JSON.stringify([

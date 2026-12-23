@@ -7,11 +7,13 @@ import { t } from '@/i18n';
 import { toggledHighlight } from './chartShared';
 
 export function OverviewLegend({
+  compact = false,
   items,
   highlightedId,
   onHighlight,
   c,
 }: {
+  compact?: boolean;
   items: { habit: Habit; color: string; valueLabel?: string }[];
   highlightedId: string | null;
   onHighlight: (id: string | null) => void;
@@ -24,8 +26,8 @@ export function OverviewLegend({
         flexWrap: 'wrap',
         justifyContent: 'center',
         columnGap: 4,
-        rowGap: 8,
-        marginVertical: 8,
+        rowGap: compact ? 4 : 8,
+        marginVertical: compact ? 4 : 8,
       }}
     >
       {items.map(item => {
@@ -33,7 +35,7 @@ export function OverviewLegend({
         return (
           <TouchableOpacity
             key={item.habit.id}
-            hitSlop={{ top: 4, bottom: 4 }}
+            hitSlop={{ top: compact ? 2 : 4, bottom: compact ? 2 : 4 }}
             accessibilityRole="button"
             accessibilityLabel={item.valueLabel ? item.habit.name + ', ' + item.valueLabel : item.habit.name}
             accessibilityHint={t('highlightCategoryHint')}
@@ -43,7 +45,7 @@ export function OverviewLegend({
               flexDirection: 'row',
               alignItems: 'center',
               gap: 4,
-              minHeight: 36,
+              minHeight: compact ? 32 : 36,
               paddingHorizontal: 6,
               borderRadius: 10,
               backgroundColor: selected ? c.soft : 'transparent',

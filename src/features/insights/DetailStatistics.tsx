@@ -1,18 +1,16 @@
-import { aggregate } from '@/domain/aggregation';
+import { branchDates } from '@/domain/aggregation';
 import { bestActivityStreaks } from '@/domain/analytics';
-import { buildFrequency, buildFrequencyBuckets } from '@/domain/frequency';
-import { descendants } from '@/domain/tree';
-import { Entry, Habit } from '@/domain/types';
+import { buildFrequency, frequencyMonthCount } from '@/domain/frequency';
+import { buildTimelineBuckets } from '@/domain/chartTimeline';
+import { ActivityEntry, Habit } from '@/domain/types';
 import { PopoverAnchor } from '@/features/AnchoredPopover';
 import { language, t } from '@/i18n';
 import { Text } from '@/theme/Typography';
-import { useEffect, useMemo, useRef } from 'react';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { useMemo } from 'react';
+import { FlatList, View } from 'react-native';
 import { Header } from './ChartSection';
 import { calendarMonthLabel, dateLabel } from './calendarLabels';
 import { s, type Palette } from './detailStyles';
-const activeDates = (habit: Habit, habits: Habit[], entries: Entry[], dates: string[]) =>
-  new Set(dates.filter(date => aggregate(habits, entries, habit.id, new Set([date])) > 0));
 export function Streaks({
   habit,
   habits,
@@ -24,14 +22,16 @@ export function Streaks({
 }: {
   habit: Habit;
   habits: Habit[];
-  entries: Entry[];
+  entries: ActivityEntry[];
   today: string;
   color: string;
   onFilter: (anchor?: PopoverAnchor) => void;
   c: Palette;
 }) {
-  const dates = [...new Set(entries.filter(entry => entry.localDate <= today).map(entry => entry.localDate))],
-    streaks = bestActivityStreaks(activeDates(habit, habits, entries, dates)),
+  const streaks = useMemo(
+      () => bestActivityStreaks(new Set([...branchDates(habits, entries, habit.id)].filter(date => date <= today))),
+      [habits, entries, habit, today],
+    ),
     max = Math.max(...streaks.map(item => item.length), 1);
   return (
     <View style={[s.card, { backgroundColor: c.card }]}>
@@ -78,55 +78,51 @@ export function Frequency({
 }: {
   habit: Habit;
   habits: Habit[];
-  entries: Entry[];
+  entries: ActivityEntry[];
   today: string;
   color: string;
   onFilter: (anchor?: PopoverAnchor) => void;
   c: Palette;
 }) {
-  const scroll = useRef<ScrollViewInstance>(null);
-  const showLatest = () => scroll.current?.scrollToEnd({ animated: false });
-  useEffect(() => {
-    scroll.current?.scrollToEnd({ animated: false });
-  }, [habit.id]);
-  const buckets = useMemo(() => {
-    const ids = new Set([habit.id, ...descendants(habits, habit.id).map(item => item.id)]);
-    const records = entries.filter(entry => ids.has(entry.habitId) && entry.localDate <= today);
-    return buildFrequencyBuckets(records, today);
-  }, [habit, habits, entries, today]);
+  const months = useMemo(
+    () => Array.from({ length: frequencyMonthCount(habit, habits, entries, today) }, (_, index) => index),
+    [habit, habits, entries, today],
+  );
   const weekdayFormat = new Intl.DateTimeFormat(language, { weekday: 'short' });
   const weekdays = Array.from({ length: 7 }, (_, i) => weekdayFormat.format(new Date(2024, 0, 1 + i)));
   const monthFormat = new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric' });
-  const monthLabels = buckets.map(bucket => monthFormat.format(new Date(`${bucket.key}T12:00:00`)));
-  const { rows } = useMemo(() => buildFrequency(habit, habits, entries, buckets), [habit, habits, entries, buckets]);
   return (
     <View style={[s.card, { backgroundColor: c.card }]}>
       <Header chart="frequency" habit={habit} onFilter={onFilter} c={c} />
       <View style={{ flexDirection: 'row', marginTop: 16 }}>
-        <ScrollView
-          ref={scroll}
+        <FlatList
+          key={habit.id}
           horizontal
+          inverted
+          data={months}
+          keyExtractor={String}
+          getItemLayout={(_, index) => ({ length: 40, offset: index * 40, index })}
+          initialNumToRender={12}
+          maxToRenderPerBatch={12}
+          windowSize={5}
           bounces={false}
           overScrollMode="never"
           showsHorizontalScrollIndicator={false}
           style={{ flex: 1 }}
-          contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
-          onLayout={showLatest}
-          onContentSizeChange={showLatest}
-        >
-          <View>
-            {weekdays.map((day, index) => (
-              <View key={day} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 33 }}>
-                {buckets.map((bucket, column) => {
-                  const { count, possible, intensity, size } = rows[index][column];
+          renderItem={({ item }) => {
+            const [bucket] = buildTimelineBuckets('month', today, 1, item);
+            const { rows } = buildFrequency(habit, habits, entries, [bucket]);
+            const label = monthFormat.format(new Date(`${bucket.key}T12:00:00`));
+            return (
+              <View style={{ width: 40 }}>
+                {weekdays.map((day, index) => {
+                  const { count, possible, intensity, size } = rows[index][0];
                   return (
                     <View
-                      key={bucket.key}
+                      key={day}
                       accessible
-                      accessibilityLabel={
-                        monthLabels[column] + ', ' + day + ': ' + count + ' / ' + possible + ' ' + t('activeDays')
-                      }
-                      style={{ width: 40, height: 33, alignItems: 'center', justifyContent: 'center' }}
+                      accessibilityLabel={label + ', ' + day + ': ' + count + ' / ' + possible + ' ' + t('activeDays')}
+                      style={{ height: 33, alignItems: 'center', justifyContent: 'center' }}
                     >
                       <View
                         style={{
@@ -140,20 +136,13 @@ export function Frequency({
                     </View>
                   );
                 })}
-              </View>
-            ))}
-            <View style={{ flexDirection: 'row' }}>
-              {buckets.map(bucket => (
-                <Text
-                  key={bucket.key}
-                  style={{ width: 40, textAlign: 'center', color: c.muted, fontSize: 10, marginTop: 8 }}
-                >
+                <Text style={{ textAlign: 'center', color: c.muted, fontSize: 10, marginTop: 8 }}>
                   {calendarMonthLabel(bucket.key, today, language)}
                 </Text>
-              ))}
-            </View>
-          </View>
-        </ScrollView>
+              </View>
+            );
+          }}
+        />
         <View style={{ width: 48, paddingLeft: 8 }}>
           {weekdays.map(day => (
             <Text key={day} style={{ height: 33, lineHeight: 33, color: c.muted, fontSize: 11 }}>

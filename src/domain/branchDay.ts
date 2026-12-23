@@ -1,20 +1,23 @@
+import { entryIndex } from './entryIndex';
 import { Entry, Habit } from './types';
-import { descendants } from './tree';
+import { descendants, habitsById } from './tree';
 import { todayLocal, validateEntry } from './entries';
 
 export type BranchEdit = { id: string; value: number | null };
 export function branchRecords(habits: Habit[], entries: Entry[], root: Habit, date: string) {
+  const records = new Map(entries.filter(e => e.localDate === date).map(e => [e.habitId, e]));
+  const byId = habitsById(habits);
   const branch = [root, ...descendants(habits, root.id)],
     parents = new Set(habits.map(h => h.parentId));
   return branch
     .filter(h => !parents.has(h.id))
     .flatMap(habit => {
-      const entry = entries.find(e => e.habitId === habit.id && e.localDate === date);
+      const entry = records.get(habit.id);
       if (!entry) return [];
       const path: Habit[] = [habit];
       let current = habit;
       while (current.id !== root.id && current.parentId) {
-        const parent = habits.find(h => h.id === current.parentId);
+        const parent = byId.get(current.parentId);
         if (!parent) break;
         path.unshift(parent);
         current = parent;
@@ -42,36 +45,31 @@ export function planBranchEdit(
 ) {
   if (!validBranchDate(date) || !validBranchDate(destination)) throw new Error('BRANCH_DATE');
   const actual = branchRecords(habits, entries, root, date).map(r => r.entry);
-  if (
-    actual.length !== expected.length ||
-    actual.some(
-      e =>
-        !expected.some(
-          x =>
-            x.id === e.id &&
-            x.habitId === e.habitId &&
-            x.localDate === e.localDate &&
-            x.value === e.value &&
-            x.updatedAt === e.updatedAt,
-        ),
+  const reviewed = new Map(expected.map(entry => [entry.id, entry]));
+  const updates = new Map(edits.map(edit => [edit.id, edit.value]));
+  if (actual.length !== expected.length || edits.length !== actual.length || updates.size !== actual.length)
+    throw new Error('BRANCH_DAY_CHANGED');
+  const changes = actual.map(entry => {
+    const prior = reviewed.get(entry.id);
+    const value = updates.get(entry.id);
+    if (
+      !prior ||
+      value === undefined ||
+      prior.habitId !== entry.habitId ||
+      prior.localDate !== entry.localDate ||
+      prior.value !== entry.value ||
+      prior.updatedAt !== entry.updatedAt
     )
-  )
-    throw new Error('BRANCH_DAY_CHANGED');
-  if (
-    edits.length !== actual.length ||
-    new Set(edits.map(e => e.id)).size !== actual.length ||
-    edits.some(e => !actual.some(x => x.id === e.id))
-  )
-    throw new Error('BRANCH_DAY_CHANGED');
-  const changes = actual.map(entry => ({ entry, value: edits.find(e => e.id === entry.id)!.value }));
+      throw new Error('BRANCH_DAY_CHANGED');
+    return { entry, value };
+  });
   if (changes.some(({ value }) => value !== null && validateEntry(root.type, value, destination)))
     throw new Error('BRANCH_VALUE');
   const conflicts =
     destination === date
       ? []
       : changes.filter(
-          ({ entry, value }) =>
-            value !== null && entries.some(e => e.habitId === entry.habitId && e.localDate === destination),
+          ({ entry, value }) => value !== null && entryIndex(entries).records.get(entry.habitId)?.has(destination),
         );
   if (conflicts.length) throw new Error('BRANCH_CONFLICT');
   return changes;

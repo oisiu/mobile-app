@@ -183,3 +183,17 @@ it.each(['write', 'share'])('removes a potentially partial export when %s fails'
   await press(action(root, 'exportSelected'));
   expect(mock.remove).toHaveBeenCalledTimes(6);
 });
+
+it('streams history during startup, closing the file before sharing', async () => {
+  mock.app.gaps = [{ from: '2020-01-01', to: '2021-01-01' }];
+  repo.exportBackup.mockImplementation(async (_scope, _kind, write, progress) => {
+    await write('📖');
+    progress(500);
+  });
+  const root = await render();
+  await press(action(root, 'exportJson'));
+  await press(action(root, 'exportSelected'));
+  expect(repo.export).not.toHaveBeenCalled();
+  expect(mock.writeBytes).toHaveBeenCalledWith(new TextEncoder().encode('📖'));
+  expect(mock.close.mock.invocationCallOrder[0]).toBeLessThan(mock.share.mock.invocationCallOrder[0]);
+});

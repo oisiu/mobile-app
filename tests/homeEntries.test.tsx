@@ -221,3 +221,46 @@ it('releases the Boolean write guard after a failure and tolerates unavailable h
   expect(change).toHaveBeenCalledTimes(2);
   expect(mocks.alert).toHaveBeenCalledOnce();
 });
+
+it('accepts different Home checks while suppressing duplicate taps on each pending cell', async () => {
+  const first = habit('boolean'),
+    second = { ...first, id: 'second' };
+  const root = await setup([first, second]);
+  const other = buildTree([second])[0];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  change.mockReturnValue(gate);
+  let pending!: Promise<void[]>;
+  await act(async () => {
+    pending = Promise.all([
+      editing.toggle(root, date),
+      editing.toggle(other, date),
+      editing.toggle(root, date),
+      editing.toggle(other, '2026-09-07'),
+    ]);
+  });
+  expect(change.mock.calls).toEqual([
+    ['root', date, 1],
+    ['second', date, 1],
+    ['second', '2026-09-07', 1],
+  ]);
+  await act(async () => {
+    release();
+    await pending;
+  });
+  expect(mocks.haptic).toHaveBeenCalledTimes(3);
+});
+
+it('uses the latest General record through the original tap handler after a refresh', async () => {
+  const parent = habit('boolean'),
+    general = { ...parent, parentId: parent.id, isGeneral: true, id: 'general' };
+  const root = await setup([parent, general, { ...general, isGeneral: false, id: 'child' }]);
+  const tap = editing.toggle;
+  mocks.app = { ...mocks.app, entries: [entry('general', 1)] };
+  await act(async () => renderer.update(<Harness />));
+  expect(editing.toggle).toBe(tap);
+  await act(async () => tap(root, date));
+  expect(change).toHaveBeenCalledExactlyOnceWith(parent.id, date, null);
+});

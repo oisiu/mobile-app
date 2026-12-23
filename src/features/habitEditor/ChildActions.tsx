@@ -90,44 +90,47 @@ export function ChildRowActions({
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
       {children}
-      {onAdd && <AddChildButton onAdd={onAdd} c={c} parentName={name} />}
-      {siblingCount > 1 &&
-        ([-1, 1] as const).map(direction => {
-          const disabled = direction === -1 ? siblingIndex === 0 : siblingIndex === siblingCount - 1;
-          return (
-            <TouchableOpacity
-              key={direction}
-              accessibilityRole="button"
-              accessibilityLabel={`${t(direction === -1 ? 'moveUp' : 'moveDown')} ${label}`}
-              accessibilityState={{ disabled }}
-              disabled={disabled}
-              onPress={() => {
-                if (!disabled) onReorder(direction);
-              }}
-              style={[s.iconButton, { opacity: disabled ? 0.3 : 1 }]}
-            >
-              <Ionicons
-                name={direction === -1 ? 'arrow-up' : 'arrow-down'}
-                size={18}
-                color={c.accent}
-                accessible={false}
-              />
-            </TouchableOpacity>
-          );
-        })}
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={onAdd ? `${t('delete')} ${label}` : t('undoAttachment', { name: label })}
-        onPress={onRemove}
-        style={s.iconButton}
-      >
-        <Ionicons
-          name={onAdd ? 'trash-outline' : 'close-outline'}
-          size={18}
-          color={onAdd ? c.danger : c.muted}
-          accessible={false}
-        />
-      </TouchableOpacity>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '100%' }}>
+        {onAdd && <AddChildButton onAdd={onAdd} c={c} parentName={name} />}
+        {siblingCount > 1 &&
+          ([-1, 1] as const).map(direction => {
+            const disabled = direction === -1 ? siblingIndex === 0 : siblingIndex === siblingCount - 1;
+            return (
+              <TouchableOpacity
+                key={direction}
+                accessibilityRole="button"
+                accessibilityLabel={`${t(direction === -1 ? 'moveUp' : 'moveDown')} ${label}`}
+                accessibilityState={{ disabled }}
+                disabled={disabled}
+                onPress={() => {
+                  if (!disabled) onReorder(direction);
+                }}
+                style={[s.iconButton, { opacity: disabled ? 0.3 : 1 }]}
+              >
+                <Ionicons
+                  name={direction === -1 ? 'arrow-up' : 'arrow-down'}
+                  size={18}
+                  color={c.accent}
+                  accessible={false}
+                />
+              </TouchableOpacity>
+            );
+          })}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={onAdd ? `${t('delete')} ${label}` : t('undoAttachment', { name: label })}
+          onPress={onRemove}
+          style={[s.iconButton, { marginLeft: 8 }]}
+        >
+          <View style={{ position: 'absolute', left: -4, height: 20, width: 1, backgroundColor: c.line }} />
+          <Ionicons
+            name={onAdd ? 'trash-outline' : 'close-outline'}
+            size={18}
+            color={onAdd ? c.danger : c.muted}
+            accessible={false}
+          />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }

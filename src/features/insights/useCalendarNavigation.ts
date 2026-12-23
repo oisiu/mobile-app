@@ -6,7 +6,11 @@ import { buildCalendarTimeline, initialCalendarWeek } from './calendarTimeline';
 
 export function useCalendarNavigation(today: string, cellSize: number, initialDate?: string) {
   const step = cellSize + 3;
-  const [firstMonth, setFirstMonth] = useState(() => addMonths((initialDate ?? today).slice(0, 7), -5));
+  const [firstMonth, setFirstMonth] = useState(() => {
+    const history = addMonths(today.slice(0, 7), -24);
+    const beforeSelection = initialDate && addMonths(initialDate.slice(0, 7), -5);
+    return beforeSelection && beforeSelection < history ? beforeSelection : history;
+  });
   const timeline = useMemo(
     () => buildCalendarTimeline(firstMonth, today, initialDate !== undefined),
     [firstMonth, today, initialDate],
@@ -60,9 +64,9 @@ export function useCalendarNavigation(today: string, cellSize: number, initialDa
     offset.current = Math.max(0, nextOffset);
   };
   const loadEarlier = () => {
-    if (!initialized.current || offset.current >= 4 * step || loadingEarlier.current) return;
+    if (!initialized.current || offset.current >= 10 * step || loadingEarlier.current) return;
     loadingEarlier.current = true;
-    setFirstMonth(month => addMonths(month, -3));
+    setFirstMonth(month => addMonths(month, -12));
   };
   const moveMonth = (direction: 1 | -1) => {
     if (!initialized.current || loadingEarlier.current) return;

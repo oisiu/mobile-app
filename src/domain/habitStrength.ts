@@ -1,46 +1,67 @@
 import { TimeBucket } from './analytics';
-import { Entry, Habit } from './types';
-import { descendants } from './tree';
+import { ActivityEntry, Habit } from './types';
+import { branchDates } from './aggregation';
 
 // Daily exponential smoothing: thirteen consecutive active days reach 50%.
 const retention = 2 ** (-1 / 13);
 const dayNumber = (date: string) => Math.round(Date.parse(`${date}T12:00:00Z`) / 86400000);
 
-export function habitStrength(habit: Habit, habits: Habit[], entries: Entry[], buckets: TimeBucket[]): number[] {
-  const parents = new Set(habits.map(item => item.parentId));
-  const leaves = new Set(
-    [habit, ...descendants(habits, habit.id)].filter(item => !parents.has(item.id)).map(item => item.id),
-  );
-  const active = [
-    ...new Set(entries.filter(entry => leaves.has(entry.habitId) && entry.value > 0).map(entry => entry.localDate)),
-  ].sort();
-  return strengthForDates(active, buckets);
+export function habitStrength(
+  habit: Habit,
+  habits: Habit[],
+  entries: ActivityEntry[],
+  buckets: TimeBucket[],
+): number[] {
+  return createStrengthReader(habit, habits, entries)(buckets);
 }
 
-/** Active dates must be unique and in chronological order. */
-export function strengthForDates(active: string[], buckets: TimeBucket[]): number[] {
-  const dates = [...new Set(buckets.flatMap(bucket => [...bucket.dates]))].sort();
-  const scores = new Map<string, number>();
-  let score = 0,
-    previous = dayNumber([active[0], dates[0]].filter(Boolean).sort()[0] ?? '1970-01-01'),
-    index = 0;
-  for (const date of dates) {
-    const day = dayNumber(date);
-    while (index < active.length && active[index] <= date) {
-      const activeDay = dayNumber(active[index++]);
-      score = score * retention ** (activeDay - previous) + (1 - retention) * 100;
-      previous = activeDay;
-    }
-    score *= retention ** (day - previous);
+export function createStrengthReader(habit: Habit, habits: Habit[], entries: ActivityEntry[]) {
+  const activity = branchDates(habits, entries, habit.id);
+  const score = scoreReader(activity);
+  const cache = new WeakMap<TimeBucket, number>();
+  return (buckets: TimeBucket[]) =>
+    buckets.map(bucket => {
+      const known = cache.get(bucket);
+      if (known !== undefined) return known;
+      let total = 0;
+      for (const date of bucket.dates) total += score(date);
+      const average = bucket.dates.size ? total / bucket.dates.size : 0;
+      cache.set(bucket, average);
+      return average;
+    });
+}
+
+// A score changes only on active days and otherwise decays at a constant rate.
+// Cache one prefix per immutable branch so other habits' edits leave it usable.
+const readers = new WeakMap<ReadonlySet<string>, (date: string) => number>();
+export function scoreReader(activity: ReadonlySet<string>) {
+  const cached = readers.get(activity);
+  if (cached) return cached;
+  const dates = [...activity].sort();
+  const scores = new Float64Array(dates.length);
+  let previous = 0;
+  for (let i = 0; i < dates.length; i++) {
+    const day = dayNumber(dates[i]);
+    scores[i] = (i ? scores[i - 1] * retention ** (day - previous) : 0) + (1 - retention) * 100;
     previous = day;
-    scores.set(date, Math.max(0, Math.min(100, score)));
   }
-  return buckets.map(bucket =>
-    bucket.dates.size ? [...bucket.dates].reduce((sum, date) => sum + scores.get(date)!, 0) / bucket.dates.size : 0,
-  );
+  const read = (date: string) => {
+    let low = 0,
+      high = dates.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (dates[mid] <= date) low = mid + 1;
+      else high = mid;
+    }
+    if (!low) return 0;
+    const last = low - 1;
+    return Math.min(100, scores[last] * retention ** (dayNumber(date) - dayNumber(dates[last])));
+  };
+  readers.set(activity, read);
+  return read;
 }
 
-export function strengthSummary(habit: Habit, habits: Habit[], entries: Entry[], today: string) {
+export function strengthSummary(habit: Habit, habits: Habit[], entries: ActivityEntry[], today: string) {
   const date = (days: number) =>
     new Date(Date.parse(`${today}T12:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
   const [year, month, current] = habitStrength(
@@ -49,14 +70,7 @@ export function strengthSummary(habit: Habit, habits: Habit[], entries: Entry[],
     entries,
     [365, 30, 0].map(days => ({ key: date(days), label: '', dates: new Set([date(days)]) })),
   );
-  const parents = new Set(habits.map(item => item.parentId));
-  const leaves = new Set(
-    [habit, ...descendants(habits, habit.id)].filter(item => !parents.has(item.id)).map(item => item.id),
-  );
-  const total = new Set(
-    entries
-      .filter(entry => leaves.has(entry.habitId) && entry.value > 0 && entry.localDate <= today)
-      .map(entry => entry.localDate),
-  ).size;
+  let total = 0;
+  for (const day of branchDates(habits, entries, habit.id)) if (day <= today) total++;
   return { current, monthChange: current - month, yearChange: current - year, total };
 }

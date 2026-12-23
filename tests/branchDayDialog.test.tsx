@@ -18,6 +18,7 @@ vi.mock('react-native', () => ({
   Pressable: 'Button',
   ScrollView: 'ScrollView',
   Modal: 'Modal',
+  ActivityIndicator: 'Spinner',
   KeyboardAvoidingView: 'KeyboardAvoidingView',
   Switch: 'Switch',
   TextInput: 'Input',
@@ -66,7 +67,8 @@ async function setup(
   mocks.direct.mockResolvedValue(undefined);
   mocks.app = {
     habits: [habit, ...descendants],
-    entries: records,
+    entries: records.map(({ habitId, value, localDate }) => ({ habitId, value, localDate })),
+    repo: { entries: vi.fn().mockResolvedValue(records) },
     changeBranchDay: mocks.save,
     changeEntry: mocks.direct,
     palette: light,
@@ -215,5 +217,34 @@ it('shows the empty branch state and rejects invalid dates returned by a stale p
   await act(async () => renderer.root.findByType('DatePicker' as React.ElementType).props.onSelect('2026-02-30'));
   await press(button(t('save')));
   expect(mocks.alert).toHaveBeenCalledWith(t('branchDateError'));
+  expect(mocks.save).not.toHaveBeenCalled();
+});
+
+it('keeps the fade modal locked until the selected day loads and closes safely on failure', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  let fail!: (error: Error) => void;
+  const read = vi.fn(
+    () =>
+      new Promise<Entry[]>((_, reject) => {
+        fail = reject;
+      }),
+  );
+  mocks.app = {
+    habits: [root, child],
+    entries: [{ habitId: child.id, localDate: date, value: 2 }],
+    repo: { entries: read },
+    palette: light,
+    changeBranchDay: mocks.save,
+  };
+  await act(async () => {
+    renderer = create(<BranchDayDialog habit={root} date={date} onClose={close} />);
+  });
+  expect(read).toHaveBeenCalledExactlyOnceWith(date, date);
+  expect(renderer.root.findByType('Modal' as React.ElementType).props.animationType).toBe('fade');
+  expect(renderer.root.findByType('Spinner' as React.ElementType)).toBeDefined();
+  expect(texts()).not.toContain(t('save'));
+  await act(async () => fail(new Error('read failed')));
+  expect(close).toHaveBeenCalledOnce();
+  expect(mocks.alert).toHaveBeenCalledWith(t('historyFailed'));
   expect(mocks.save).not.toHaveBeenCalled();
 });

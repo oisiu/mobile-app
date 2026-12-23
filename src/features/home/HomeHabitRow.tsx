@@ -1,16 +1,18 @@
 import { HOME_VISIBLE_DAYS } from './dateWindow';
-import type { Habit, HabitNode } from '@/domain/types';
+import type { ActivityEntry, Habit, HabitNode } from '@/domain/types';
 import { habitRoutePath } from '@/features/habitRoutes';
 import { t } from '@/i18n';
 import { depthBackground } from '@/theme';
 import { Text } from '@/theme/Typography';
 import { habitAccent } from '@/theme/habitColors';
 import { Ionicons } from '@expo/vector-icons';
-import { memo, type Dispatch, type SetStateAction } from 'react';
+import { memo, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { Animated, TouchableOpacity, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import type { useHomeDates } from './useHomeDates';
 import { CategoryDragHandle } from './CategoryDragHandle';
 import { HomeDayCells } from './HomeDayCells';
-import { homeGroupGap, type HomeHabitItem } from './homeMatrix';
+import { homeDayValues, homeGroupGap, type HomeHabitItem } from './homeMatrix';
 import { s, type Palette } from './homeStyles';
 import { rowOffset, type useHomeOrdering } from './useHomeOrdering';
 
@@ -31,8 +33,10 @@ type Props = {
   historyDays: number;
   start: number;
   end: number;
+  valueSwipe: ReturnType<typeof useHomeDates>['valueSwipe'];
   dateTrackX: ReturnType<typeof Animated.multiply>;
-  values: Map<string, string> | undefined;
+  days: string[];
+  entries: ActivityEntry[];
   onToggle: (habit: HabitNode, date: string) => void;
   onBranch: (habit: HabitNode, date: string) => void;
 };
@@ -54,12 +58,29 @@ export const HomeHabitRow = memo(function HomeHabitRow({
   start,
   end,
   dateTrackX,
-  values,
+  valueSwipe,
+  days,
+  entries,
   onToggle,
   onBranch,
 }: Props) {
+  const values = useMemo(
+    () => homeDayValues([item], habits, entries, days).get(item.habit.id),
+    [item, habits, entries, days],
+  );
   const { habit: h, depth, siblings, index, groupEnd } = item,
     { drag } = ordering;
+  const swipe = usePanGesture({
+    enabled: !reordering,
+    runOnJS: true,
+    activeOffsetX: [-10, 10],
+    failOffsetY: [-10, 10],
+    onActivate: () => valueSwipe.start(),
+    onUpdate: event => valueSwipe.move(event.translationX),
+    onDeactivate: event => {
+      if (!event.canceled) valueSwipe.finish(event.translationX, event.velocityX);
+    },
+  });
   const handle = reordering && siblings.length > 1;
   const dragging = drag && item.top >= drag.source.top && item.top < drag.source.bottom;
   const offset = drag ? rowOffset(item, drag) : 0;
@@ -136,32 +157,34 @@ export const HomeHabitRow = memo(function HomeHabitRow({
             </TouchableOpacity>
           )}
         </View>
-        <View
-          pointerEvents={reordering ? 'none' : 'auto'}
-          accessibilityElementsHidden={reordering}
-          importantForAccessibility={reordering ? 'no-hide-descendants' : 'auto'}
-          style={[s.dateViewport, { width: dayWidth * HOME_VISIBLE_DAYS, opacity: reordering ? 0.45 : 1 }]}
-        >
-          <Animated.View
-            style={[s.dateTrack, { width: historyDays * dayWidth, transform: [{ translateX: dateTrackX }] }]}
+        <GestureDetector gesture={swipe}>
+          <View
+            pointerEvents={reordering ? 'none' : 'auto'}
+            accessibilityElementsHidden={reordering}
+            importantForAccessibility={reordering ? 'no-hide-descendants' : 'auto'}
+            style={[s.dateViewport, { width: dayWidth * HOME_VISIBLE_DAYS, opacity: reordering ? 0.45 : 1 }]}
           >
-            <View style={{ width: start * dayWidth }} />
-            {chunks.map(dates => (
-              <HomeDayCells
-                key={dates[0]}
-                habit={h}
-                dates={dates}
-                values={values}
-                today={today}
-                c={c}
-                dayWidth={dayWidth}
-                onToggle={onToggle}
-                onBranch={onBranch}
-              />
-            ))}
-            <View style={{ width: (historyDays - end) * dayWidth }} />
-          </Animated.View>
-        </View>
+            <Animated.View
+              style={[s.dateTrack, { width: historyDays * dayWidth, transform: [{ translateX: dateTrackX }] }]}
+            >
+              <View style={{ width: start * dayWidth }} />
+              {chunks.map(dates => (
+                <HomeDayCells
+                  key={dates[0]}
+                  habit={h}
+                  dates={dates}
+                  values={values}
+                  today={today}
+                  c={c}
+                  dayWidth={dayWidth}
+                  onToggle={onToggle}
+                  onBranch={onBranch}
+                />
+              ))}
+              <View style={{ width: (historyDays - end) * dayWidth }} />
+            </Animated.View>
+          </View>
+        </GestureDetector>
       </View>
     </View>
   );

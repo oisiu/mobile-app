@@ -23,7 +23,11 @@ const state = vi.hoisted(() => ({
   dismissTo: vi.fn(),
 }));
 
-vi.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: 'GestureRoot' }));
+vi.mock('react-native-gesture-handler', () => ({
+  GestureHandlerRootView: 'GestureRoot',
+  GestureDetector: 'GestureDetector',
+  usePanGesture: (config: unknown) => config,
+}));
 
 vi.mock('expo-haptics', () => ({
   impactAsync: vi.fn().mockResolvedValue(undefined),
@@ -83,11 +87,13 @@ vi.mock('react-native', () => ({
     data: unknown[];
     renderItem: (item: unknown) => React.ReactNode;
     initialScrollIndex?: number;
+    ListHeaderComponent?: React.ReactNode;
     ListFooterComponent?: React.ReactNode;
   }) =>
     React.createElement(
       'List',
       props,
+      props.ListHeaderComponent,
       data
         .slice(Math.max(0, initialScrollIndex - 2), initialScrollIndex + 8)
         .map((item, index) => <React.Fragment key={index}>{renderItem({ item, index })}</React.Fragment>),
@@ -145,7 +151,11 @@ vi.mock('../../src/domain/entries', async importOriginal => {
 
 vi.mock('../../src/domain/habitStrength', async importOriginal => {
   const actual = await importOriginal<typeof import('../../src/domain/habitStrength')>();
-  return { ...actual, habitStrength: vi.fn(actual.habitStrength), strengthSummary: vi.fn(actual.strengthSummary) };
+  return {
+    ...actual,
+    createStrengthReader: vi.fn(actual.createStrengthReader),
+    strengthSummary: vi.fn(actual.strengthSummary),
+  };
 });
 
 vi.mock('../../src/domain/aggregation', async importOriginal => {

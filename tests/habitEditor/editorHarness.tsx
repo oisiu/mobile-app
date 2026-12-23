@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   id: undefined as string | undefined,
   habits: [] as Habit[],
   entries: [] as import('../../src/domain/types').Entry[],
+  branchEntries: vi.fn(),
   archive: vi.fn(),
   remove: vi.fn(),
   deletionImpact: vi.fn(),
@@ -62,8 +63,9 @@ vi.mock('../../src/features/AppProvider', () => ({
   useApp: () => ({
     ready: true,
     habits: mocks.habits,
-    entries: mocks.entries,
+    entries: mocks.entries.map(({ habitId, value, localDate }) => ({ habitId, value, localDate })),
     repo: {
+      branchEntries: mocks.branchEntries,
       archive: mocks.archive,
       remove: mocks.remove,
       deletionImpact: mocks.deletionImpact,
@@ -88,6 +90,7 @@ beforeEach(() => {
   mocks.id = undefined;
   mocks.habits = [];
   mocks.entries = [];
+  mocks.branchEntries.mockImplementation(async () => mocks.entries);
   vi.clearAllMocks();
   mocks.create.mockResolvedValue('new');
   mocks.createTree.mockResolvedValue('new');

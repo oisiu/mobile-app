@@ -1,6 +1,7 @@
 import type { HabitType } from '@/domain/types';
 import { CalendarThresholdInput } from '@/features/CalendarThresholdInput';
 import { formatMoveSummary, t } from '@/i18n';
+import { depthBackground } from '@/theme';
 import { Text } from '@/theme/Typography';
 import { type GestureResponderEvent, View } from 'react-native';
 import { ChildRowActions, BranchToggle } from './ChildActions';
@@ -48,9 +49,9 @@ export function DraftRow({
   const indent = depth > 0 && depth <= MAX_INDENT_LEVELS ? INDENT : 0;
   return (
     <View style={{ marginLeft: indent }}>
-      <View style={[s.childCard, depth > 0 && { borderLeftWidth: 2, borderLeftColor: c.line, paddingLeft: 10 }]}>
+      <View style={[s.childCard, { backgroundColor: depthBackground(c.card, c.soft, depth + 1), borderColor: c.line }]}>
         {node.attachment ? (
-          <View style={{ backgroundColor: c.soft, borderRadius: 12, padding: 12, gap: 4 }}>
+          <View style={{ backgroundColor: c.card, borderRadius: 12, padding: 8, gap: 4 }}>
             <Text style={{ color: c.text, fontWeight: '600' }}>
               {node.emoji} {node.attachment.path}
             </Text>
@@ -58,7 +59,7 @@ export function DraftRow({
             <Text style={{ color: c.muted, fontSize: 13 }}>{formatMoveSummary(node.attachment.summary)}</Text>
           </View>
         ) : (
-          <>
+          <View style={{ gap: 4 }}>
             <HabitInputs
               name={node.name}
               emoji={node.emoji}
@@ -76,7 +77,7 @@ export function DraftRow({
               c={c}
               name={node.name}
             />
-          </>
+          </View>
         )}
         <ChildRowActions
           name={node.name}

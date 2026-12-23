@@ -9,11 +9,13 @@ import { t } from '../src/i18n';
 
 const mocks = vi.hoisted(() => ({ app: {} as Record<string, unknown>, alert: vi.fn() }));
 vi.mock('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove: vi.fn() }) },
   View: 'View',
   Text: 'Text',
   Pressable: 'Button',
   ScrollView: 'ScrollView',
   Modal: 'Modal',
+  ActivityIndicator: 'Spinner',
   KeyboardAvoidingView: 'KeyboardAvoidingView',
   Switch: 'Switch',
   TextInput: 'Input',
@@ -58,7 +60,13 @@ it('locks a committed branch draft and retries the same reviewed operation after
   };
   const change = vi.fn().mockRejectedValueOnce(new EntryRefreshError()).mockResolvedValue(undefined),
     close = vi.fn();
-  mocks.app = { habits: [root, child], entries: [record], changeBranchDay: change, palette: light };
+  mocks.app = {
+    habits: [root, child],
+    entries: [record],
+    repo: { entries: async () => [record] },
+    changeBranchDay: change,
+    palette: light,
+  };
   await act(async () => {
     renderer = create(<BranchDayDialog habit={root} date={record.localDate} onClose={close} />);
   });
@@ -111,7 +119,13 @@ it('retries a committed direct-entry deletion without rewriting its original dra
   };
   const change = vi.fn().mockRejectedValueOnce(new EntryRefreshError()).mockResolvedValue(undefined),
     close = vi.fn();
-  mocks.app = { habits: [root, child], entries: [record], changeEntry: change, palette: light };
+  mocks.app = {
+    habits: [root, child],
+    entries: [record],
+    repo: { entries: async () => [record] },
+    changeEntry: change,
+    palette: light,
+  };
   await act(async () => {
     renderer = create(<BranchDayDialog habit={root} date={record.localDate} onClose={close} />);
   });

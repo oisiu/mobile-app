@@ -1,4 +1,4 @@
-import { Entry, Habit } from '@/domain/types';
+import { ActivityEntry, Habit } from '@/domain/types';
 import { PopoverAnchor } from '@/features/AnchoredPopover';
 import { View } from 'react-native';
 import { CalendarTimeline } from './CalendarWeekTimeline';
@@ -21,7 +21,7 @@ export function ActivityCalendar({
   selected: Habit[];
   label: string;
   habits: Habit[];
-  entries: Entry[];
+  entries: ActivityEntry[];
   today: string;
   onEdit: (date: string) => void;
   color: string;

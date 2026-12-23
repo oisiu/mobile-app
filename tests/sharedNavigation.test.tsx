@@ -1,3 +1,4 @@
+import { habitListPrefetch } from '../src/features/habitListPrefetch';
 import React, { useLayoutEffect } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -127,3 +128,13 @@ it.each(['new', 'work/study?#day', '%2F', '(group)', '..', 'hábitos'])(
     expect(decodeURIComponent(decodeURIComponent(segment))).toBe(id);
   },
 );
+
+it('prefetches only newly visible habit routes and preserves escaped identifiers', () => {
+  habitListPrefetch.onViewableItemsChanged({
+    changed: [
+      { item: { habit: { id: 'gone' } }, isViewable: false },
+      { item: { habit: { id: 'a/b' } }, isViewable: true },
+    ],
+  });
+  expect(mocks.prefetch).toHaveBeenCalledExactlyOnceWith(habitRoutePath('insight', 'a/b'));
+});

@@ -94,7 +94,9 @@ export const settingsMessages = {
     importComplete: 'Import complete',
     importRejected: 'Import rejected',
     fileReadFailed: 'Could not read file',
-    fileReadHelp: 'Choose a valid Oisiu JSON export no larger than 5 MB.',
+    transferProgress: '{count} records processed',
+    importRefreshHelp: 'Your records were saved. Reopen Oisiu to refresh your data.',
+    fileReadHelp: 'Choose a valid Oisiu JSON export.',
     importFailedHelp:
       'The file could not be imported. Check its format and whether it conflicts with existing records.',
     exportFailed: 'Could not export data',
@@ -197,7 +199,9 @@ export const settingsMessages = {
     importComplete: 'Importación completada',
     importRejected: 'Importación rechazada',
     fileReadFailed: 'No se pudo leer el archivo',
-    fileReadHelp: 'Elige un archivo JSON válido de Oisiu de hasta 5 MB.',
+    transferProgress: '{count} registros procesados',
+    importRefreshHelp: 'Se guardaron tus registros. Vuelve a abrir Oisiu para actualizar los datos.',
+    fileReadHelp: 'Elige un archivo JSON válido de Oisiu.',
     importFailedHelp:
       'No se pudo importar el archivo. Comprueba su formato y si hay conflictos con los registros existentes.',
     exportFailed: 'No se pudieron exportar los datos',

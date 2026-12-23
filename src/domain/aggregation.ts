@@ -1,16 +1,19 @@
-import { Entry, Habit } from './types';
+import { entryIndex } from './entryIndex';
+import { habitsById } from './tree';
+import { ActivityEntry, Habit } from './types';
 
 type AggregationIndex = {
-  habitById: Map<string, Habit>;
+  habitById: ReadonlyMap<string, Habit>;
+  directId: (habitId: string) => string;
   leafIds: (habitId: string) => string[];
   value: (habitId: string, date: string) => number;
   activeDates: (habitId: string) => ReadonlySet<string> | undefined;
   active: (habitId: string, date: string) => boolean;
   has: (habitId: string, date: string) => boolean;
 };
-const aggregationIndexes = new WeakMap<Habit[], WeakMap<Entry[], AggregationIndex>>();
+const aggregationIndexes = new WeakMap<Habit[], WeakMap<ActivityEntry[], AggregationIndex>>();
 
-export function aggregationIndex(habits: Habit[], entries: Entry[]): AggregationIndex {
+export function aggregationIndex(habits: Habit[], entries: ActivityEntry[]): AggregationIndex {
   let byEntries = aggregationIndexes.get(habits);
   if (!byEntries) {
     byEntries = new WeakMap();
@@ -18,33 +21,18 @@ export function aggregationIndex(habits: Habit[], entries: Entry[]): Aggregation
   }
   const cached = byEntries.get(entries);
   if (cached) return cached;
-  const habitById = new Map(habits.map(habit => [habit.id, habit])),
+  const habitById = habitsById(habits),
+    direct = new Map<string, string>(),
     children = new Map<string, string[]>(),
     leaves = new Map<string, string[]>(),
-    values = new Map<string, Map<string, number>>(),
-    activeValues = new Map<string, Set<string>>();
+    { records, active: activeValues } = entryIndex(entries);
   for (const habit of habits)
     if (habit.parentId) {
+      if (habit.isGeneral) direct.set(habit.parentId, habit.id);
       const ids = children.get(habit.parentId) ?? [];
       ids.push(habit.id);
       children.set(habit.parentId, ids);
     }
-  for (const entry of entries) {
-    let dates = values.get(entry.habitId);
-    if (!dates) {
-      dates = new Map();
-      values.set(entry.habitId, dates);
-    }
-    dates.set(entry.localDate, (dates.get(entry.localDate) ?? 0) + entry.value);
-    if (entry.value) {
-      let activeDates = activeValues.get(entry.habitId);
-      if (!activeDates) {
-        activeDates = new Set();
-        activeValues.set(entry.habitId, activeDates);
-      }
-      activeDates.add(entry.localDate);
-    }
-  }
   const leafIds = (habitId: string): string[] => {
     const known = leaves.get(habitId);
     if (known) return known;
@@ -61,17 +49,18 @@ export function aggregationIndex(habits: Habit[], entries: Entry[]): Aggregation
   };
   const index = {
     habitById,
+    directId: (id: string) => direct.get(id) ?? id,
     leafIds,
-    value: (habitId: string, date: string) => values.get(habitId)?.get(date) ?? 0,
+    value: (habitId: string, date: string) => records.get(habitId)?.get(date)?.value ?? 0,
     activeDates: (habitId: string) => activeValues.get(habitId),
     active: (habitId: string, date: string) => activeValues.get(habitId)?.has(date) ?? false,
-    has: (habitId: string, date: string) => values.get(habitId)?.has(date) ?? false,
+    has: (habitId: string, date: string) => records.get(habitId)?.has(date) ?? false,
   };
   byEntries.set(entries, index);
   return index;
 }
 
-export function aggregate(habits: Habit[], entries: Entry[], habitId: string, dates: Set<string>): number {
+export function aggregate(habits: Habit[], entries: ActivityEntry[], habitId: string, dates: Set<string>): number {
   const index = aggregationIndex(habits, entries),
     root = index.habitById.get(habitId);
   if (!root) return 0;
@@ -85,7 +74,7 @@ export function aggregate(habits: Habit[], entries: Entry[], habitId: string, da
 // Resolve the hierarchy once for a whole date window instead of once per cell.
 export function aggregateByDate(
   habits: Habit[],
-  entries: Entry[],
+  entries: ActivityEntry[],
   habitId: string,
   dates: readonly string[],
 ): Map<string, number> {
@@ -111,4 +100,25 @@ export function formatValue(type: Habit['type'], value: number): string {
     h = Math.floor(minutes / 60),
     m = minutes % 60;
   return [h && `${h}h`, m && `${m}m`].filter(Boolean).join(' ') || '<1m';
+}
+
+// Keep a branch union only while the same immutable leaf activity sets contribute to it.
+const emptyActivity = new Set<string>();
+type Branch = { sources: ReadonlySet<string>[]; dates: ReadonlySet<string> };
+const branches = new WeakMap<Habit[], Map<string, Branch>>();
+export function branchDates(habits: Habit[], entries: ActivityEntry[], id: string): ReadonlySet<string> {
+  const index = aggregationIndex(habits, entries);
+  const sources = index.leafIds(id).map(leaf => index.activeDates(leaf) ?? emptyActivity);
+  if (sources.length === 1) return sources[0];
+  let cache = branches.get(habits);
+  if (!cache) {
+    cache = new Map();
+    branches.set(habits, cache);
+  }
+  const saved = cache.get(id);
+  if (saved && sources.every((source, i) => source === saved.sources[i])) return saved.dates;
+  const dates = new Set<string>();
+  for (const source of sources) for (const date of source) dates.add(date);
+  cache.set(id, { sources, dates });
+  return dates;
 }

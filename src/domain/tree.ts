@@ -1,5 +1,16 @@
 import { Habit, HabitNode } from './types';
 
+// Entry-only publications retain the same immutable habit array.
+const habitIndexes = new WeakMap<Habit[], ReadonlyMap<string, Habit>>();
+export function habitsById(habits: Habit[]): ReadonlyMap<string, Habit> {
+  let index = habitIndexes.get(habits);
+  if (!index) {
+    index = new Map(habits.map(habit => [habit.id, habit]));
+    habitIndexes.set(habits, index);
+  }
+  return index;
+}
+
 function childrenByParent(habits: Habit[]): Map<string, Habit[]> {
   const children = new Map<string, Habit[]>();
   for (const habit of habits)
@@ -61,7 +72,7 @@ export function descendants(habits: Habit[], id: string): Habit[] {
 }
 
 export function topLevelAncestor(habits: Habit[], id: string): Habit | undefined {
-  const byId = new Map(habits.map(h => [h.id, h]));
+  const byId = habitsById(habits);
   let current = byId.get(id);
   if (!current) return undefined;
   const seen = new Set<string>();

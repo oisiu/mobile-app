@@ -1,14 +1,20 @@
+import { entryIndex } from '../../domain/entryIndex';
 import { DurationUnit, durationInputToSeconds, isCompleteDecimalInput } from '../../domain/entries';
-import { Entry, Habit } from '../../domain/types';
+import { ActivityEntry, Habit } from '../../domain/types';
 
 export type CalendarDraft = { date: string; value: string; unit: DurationUnit };
 
-export function calendarEntry(habit: Habit, habits: Habit[], entries: Entry[], date: string) {
+export function calendarEntry(habit: Habit, habits: Habit[], entries: ActivityEntry[], date: string) {
   const target = habits.find(item => item.parentId === habit.id && item.isGeneral)?.id ?? habit.id;
-  return entries.find(entry => entry.habitId === target && entry.localDate === date);
+  return entryIndex(entries).records.get(target)?.get(date);
 }
 
-export function toggledCalendarValue(habit: Habit, habits: Habit[], entries: Entry[], date: string): number | null {
+export function toggledCalendarValue(
+  habit: Habit,
+  habits: Habit[],
+  entries: ActivityEntry[],
+  date: string,
+): number | null {
   return calendarEntry(habit, habits, entries, date)?.value ? null : 1;
 }
 
@@ -39,5 +45,5 @@ export function calendarInputValue(habit: Habit, draft: CalendarDraft): number |
   const seconds = Math.round(value);
   if (seconds === 0) return /[1-9]/.test(draft.value) ? null : 0;
   // Unit conversion can introduce floating-point noise around nonzero whole seconds.
-  return Math.abs(value - seconds) < 1e-7 ? seconds : null;
+  return Number.isSafeInteger(seconds) && Math.abs(value - seconds) < 1e-7 ? seconds : null;
 }

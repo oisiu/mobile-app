@@ -1,13 +1,15 @@
 import { state, habit, renderer, render, press, button } from '../support/screenHarness';
+import { entryIndex, replaceEntryDays } from '../../src/domain/entryIndex';
 import { habitAccentPalette } from '../../src/theme/habitColors';
 import React from 'react';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo, Animated, AppState } from 'react-native';
 import { act } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
 import { Habit } from '../../src/domain/types';
 import { light } from '../../src/theme';
 import InsightDetailScreen from '../../src/features/insights/InsightDetailScreen';
 import { t } from '../../src/i18n';
+import { CalendarDaySheet } from '../../src/features/calendar/CalendarDaySheet';
 import Calendar from '../../app/(tabs)/calendar';
 import { CalendarDayBackground } from '../../src/features/CalendarDayBackground';
 
@@ -181,6 +183,7 @@ it('shows real Calendar dates before activity is ready and enables editing after
 it('fades Calendar activity fills with native opacity while date boxes remain mounted', async () => {
   state.chartReady = false;
   vi.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+  state.app = { ...state.app, entries: [{ id: 'entry', habitId: habit.id, value: 1, localDate: state.today }] };
   const timing = vi.spyOn(Animated, 'timing');
   let revealCalendar = () => {};
   vi.stubGlobal('requestIdleCallback', (callback: () => void) => {
@@ -198,4 +201,93 @@ it('fades Calendar activity fills with native opacity while date boxes remain mo
   await act(async () => revealCalendar());
   expect(cell.props.disabled).toBe(false);
   expect(timing).toHaveBeenCalledWith(expect.anything(), { toValue: 1, duration: 400, useNativeDriver: true });
+});
+
+it('buffers two years of calendar months and keeps existing grids when adding another year', async () => {
+  const root = await render(<Calendar />);
+  await act(async () =>
+    root.findAllByType('View' as React.ElementType)[0].props.onLayout({ nativeEvent: { layout: { width: 360 } } }),
+  );
+  const list = () => root.find(node => node.props.inverted && node.props.data).props;
+  const before = list().data;
+  expect(before).toHaveLength(24);
+  expect(list().onEndReachedThreshold).toBeGreaterThan(1);
+  expect(list().windowSize).toBeGreaterThan(5);
+  const layout = list().getItemLayout(null, 12);
+  await act(async () => {
+    list().onEndReached();
+    list().onEndReached();
+  });
+  expect(list().data).toHaveLength(36);
+  expect(list().data[0]).toBe(before[0]);
+  expect(list().data[23]).toBe(before[23]);
+  expect(list().getItemLayout(null, 12)).toEqual(layout);
+  state.today = '2026-10-01';
+  const resume = vi.mocked(AppState.addEventListener).mock.lastCall![1];
+  await act(async () => resume('active'));
+  expect(list().data).toHaveLength(36);
+  expect(list().data[0].month).toBe('2026-10');
+});
+
+it('round trips 31 seconds through the main Calendar editor', async () => {
+  const duration = { ...habit, type: 'duration' as const };
+  state.app = {
+    ...state.app,
+    habits: [duration],
+    entries: [
+      {
+        id: 'seconds',
+        habitId: habit.id,
+        value: 31,
+        localDate: state.today,
+        occurredAt: '',
+        timezone: 'UTC',
+        createdAt: '',
+        updatedAt: '',
+      },
+    ],
+  };
+  const root = await render(<Calendar />);
+  const sheet = () => root.findByType(CalendarDaySheet).props.state;
+  await act(async () => sheet().selectDate(state.today, null));
+  await act(async () => sheet().editHabit(duration));
+  await act(async () => sheet().changeUnit('hours'));
+  await act(async () => sheet().save());
+  expect(state.app.changeEntry).toHaveBeenCalledWith(habit.id, state.today, 31);
+});
+
+it('defers distant calendar markers and reuses them when a different day changes', async () => {
+  const old = '2010-01-03';
+  const entry = {
+    id: 'old',
+    habitId: habit.id,
+    value: 1,
+    localDate: old,
+    occurredAt: '',
+    timezone: 'UTC',
+    createdAt: '',
+    updatedAt: '',
+  };
+  const entries = [entry];
+  entryIndex(entries);
+  const read = vi.fn(() => 1);
+  Object.defineProperty(entry, 'value', { get: read });
+  state.app = { ...state.app, habits: [habit], entries };
+  const root = await render(<Calendar />);
+  await act(async () =>
+    root.findAllByType('View' as React.ElementType)[0].props.onLayout({ nativeEvent: { layout: { width: 360 } } }),
+  );
+  const markers = (date: string) =>
+    root.findAll(node => typeof node.props.categoriesForDay === 'function')[0].props.categoriesForDay(date);
+  expect(read).not.toHaveBeenCalled();
+  const previous = markers(old);
+  expect(previous).toMatchObject([{ id: habit.id }]);
+  expect(read).toHaveBeenCalledOnce();
+  state.app = {
+    ...state.app,
+    entries: replaceEntryDays(entries, new Set([state.today]), [{ ...entry, id: 'new', localDate: state.today }]),
+  };
+  await act(async () => renderer.update(<Calendar />));
+  expect(markers(old)).toBe(previous);
+  expect(markers(state.today)).toMatchObject([{ id: habit.id }]);
 });

@@ -1,4 +1,5 @@
-import { Entry, Habit } from './types';
+import { createVisibleEntries } from './entryIndex';
+import { ActivityEntry, Habit } from './types';
 
 export function hiddenBranchIds(habits: Habit[], revealedRootId?: string) {
   const revealedRoot =
@@ -28,13 +29,20 @@ export function hiddenBranchIds(habits: Habit[], revealedRootId?: string) {
   return hidden;
 }
 
-export function visibleHabitSnapshot(habits: Habit[], entries: Entry[], revealedRootId?: string) {
-  const hidden = hiddenBranchIds(habits, revealedRootId);
-  if (!hidden.size) return { habits, entries };
-  return {
-    habits: habits.filter(habit => !hidden.has(habit.id)),
-    entries: entries.filter(entry => !hidden.has(entry.habitId)),
-  };
+type Visibility = { habits: Habit[]; select: (entries: ActivityEntry[]) => ActivityEntry[] };
+const views = new WeakMap<Habit[], Visibility>();
+
+export function visibleHabitSnapshot(habits: Habit[], entries: ActivityEntry[], revealedRootId?: string) {
+  // A temporary reveal is private to the detail route. Only cache the shared tab view.
+  let view = revealedRootId === undefined ? views.get(habits) : undefined;
+  if (!view) {
+    const hidden = hiddenBranchIds(habits, revealedRootId);
+    view = hidden.size
+      ? { habits: habits.filter(habit => !hidden.has(habit.id)), select: createVisibleEntries(hidden) }
+      : { habits, select: entries => entries };
+    if (revealedRootId === undefined) views.set(habits, view);
+  }
+  return { habits: view.habits, entries: view.select(entries) };
 }
 
 const rootOnlyMessages = {

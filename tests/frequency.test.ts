@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildFrequency, buildFrequencyBuckets } from '../src/domain/frequency';
+import { buildTimelineBuckets } from '../src/domain/chartTimeline';
+import { buildFrequency, frequencyMonthCount } from '../src/domain/frequency';
 import { Entry, Habit } from '../src/domain/types';
 const now = '2026-09-08T12:00:00Z';
 const habit: Habit = {
@@ -26,6 +27,9 @@ const entry = (date: string, value = 1, habitId = 'a'): Entry => ({
 });
 
 const bucket = (...dates: string[]) => ({ key: dates[0] ?? 'empty', label: 'Period', dates: new Set(dates) });
+const buildFrequencyBuckets = (entries: Entry[], today: string) =>
+  buildTimelineBuckets('month', today, frequencyMonthCount(habit, [habit], entries, today));
+
 describe('Frequency chart', () => {
   it('counts only selected elapsed dates and excludes outside records', () => {
     const { rows } = buildFrequency(

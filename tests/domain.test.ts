@@ -7,7 +7,7 @@ import {
   sanitizeDecimalInput,
   validateEntry,
 } from '../src/domain/entries';
-import { assertImportFileSize, assertMergeSafe, MAX_IMPORT_FILE_BYTES, validateImport } from '../src/domain/import';
+import { assertInlineImportSize, assertMergeSafe, MAX_INLINE_IMPORT_BYTES, validateImport } from '../src/domain/import';
 import { Entry, ExportData, Habit } from '../src/domain/types';
 import { addMonths, monthCalendarDays } from '../src/utils/dates';
 import { bestActivityStreaks, buildInsightWindow, buildTimeBuckets, shiftInsightAnchor } from '../src/domain/analytics';
@@ -150,11 +150,11 @@ describe('duration input', () => {
 describe('imports', () => {
   const doc: ExportData = { version: 1, exportedAt: now, habits: [h('a', null)], entries: [e('e', 'a', 2)] };
   it('accepts valid export', () => expect(validateImport(doc)).toEqual(doc));
-  it('accepts only import files within the size limit', () => {
-    expect(() => assertImportFileSize(undefined)).not.toThrow();
-    expect(() => assertImportFileSize(MAX_IMPORT_FILE_BYTES)).not.toThrow();
-    expect(() => assertImportFileSize(MAX_IMPORT_FILE_BYTES + 1)).toThrow(/too large/);
-    expect(() => assertImportFileSize(-1)).toThrow(/too large/);
+  it('limits whole-file parsing to small backups', () => {
+    expect(() => assertInlineImportSize(undefined)).not.toThrow();
+    expect(() => assertInlineImportSize(MAX_INLINE_IMPORT_BYTES)).not.toThrow();
+    expect(() => assertInlineImportSize(MAX_INLINE_IMPORT_BYTES + 1)).toThrow(/too large/);
+    expect(() => assertInlineImportSize(-1)).toThrow(/too large/);
   });
   it('allows an exact duplicate document to be safely skipped', () =>
     expect(() => assertMergeSafe(doc, doc)).not.toThrow());

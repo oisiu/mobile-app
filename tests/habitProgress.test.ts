@@ -1,3 +1,9 @@
+import { entryIndex, replaceEntryDays } from '../src/domain/entryIndex';
+import { aggregationIndex, branchDates } from '../src/domain/aggregation';
+import { branchRecords } from '../src/domain/branchDay';
+import { scoreReader } from '../src/domain/habitStrength';
+import { buildInsightsOverview } from '../src/domain/insightsOverview';
+import { visibleHabitSnapshot } from '../src/domain/habitVisibility';
 import { expect, it, vi } from 'vitest';
 import { detailProgress } from '../src/domain/habitProgress';
 import { booleanAnalysis } from '../src/domain/booleanAnalysis';
@@ -83,4 +89,62 @@ it('reuses indexed dates and ignores unrelated branches when calculating detail 
   } finally {
     scan.mockRestore();
   }
+});
+
+it('patches both dates of a move, keeps prior snapshots intact and invalidates only affected scores', () => {
+  const other = { ...root, id: 'other' },
+    child = { ...root, id: 'child', parentId: root.id },
+    general = { ...child, id: 'general', isGeneral: true };
+  const habits = [root, child, general, other];
+  const from = '2020-01-03',
+    to = '2020-01-04';
+  const entries = [entry(child.id, from), entry(other.id, from), entry(general.id, today, 0)];
+  const original = aggregationIndex(habits, entries);
+  const score = (records: Entry[], id: string) => scoreReader(branchDates(habits, records, id));
+  const before = score(entries, root.id),
+    stable = score(entries, other.id);
+  const scan = vi.spyOn(entries, Symbol.iterator);
+  const moved = replaceEntryDays(entries, new Set([from, to]), [entry(other.id, from), entry(child.id, to)]);
+  const current = aggregationIndex(habits, moved);
+  expect(scan).not.toHaveBeenCalled();
+  expect(current.has(child.id, from)).toBe(false);
+  expect(current.value(child.id, to)).toBe(60);
+  expect(original.value(child.id, from)).toBe(60);
+  expect(original.has(child.id, to)).toBe(false);
+  expect(entryIndex(moved).records.get(other.id)).toBe(entryIndex(entries).records.get(other.id));
+  expect(score(moved, other.id)).toBe(stable);
+  expect(score(moved, root.id)).not.toBe(before);
+  expect(score(moved, root.id)(from)).toBe(0);
+  expect(before(from)).toBeGreaterThan(0);
+  expect(branchRecords(habits, moved, root, to).map(r => r.entry.habitId)).toEqual([child.id]);
+  expect(
+    booleanAnalysis(habits, moved, root.id)
+      .entries.map(e => e.habitId)
+      .sort(),
+  ).toEqual(['child', 'general']);
+  expect(buildInsightsOverview(habits, moved, today, 'month', to)).toEqual(
+    buildInsightsOverview(habits, [...moved], today, 'month', to),
+  );
+  scan.mockRestore();
+});
+
+it('shares filtered snapshots across tabs without leaking hidden records or confusing zero with removal', () => {
+  const hidden = { ...root, id: 'hidden', isHidden: true },
+    habits = [root, hidden];
+  const entries = [entry(root.id, today), entry(hidden.id, today), entry(root.id, '2025-01-01')];
+  const visible = visibleHabitSnapshot(habits, entries);
+  expect(visibleHabitSnapshot(habits, entries).entries).toBe(visible.entries);
+  const zero = replaceEntryDays(entries, new Set([today]), [entry(root.id, today, 0), entry(hidden.id, today)]);
+  const filtered = visibleHabitSnapshot(habits, zero);
+  expect(filtered.habits).toBe(visible.habits);
+  const index = entryIndex(filtered.entries);
+  expect(index.records.has(hidden.id)).toBe(false);
+  expect(index.days.get(today)).toEqual([entry(root.id, today, 0)]);
+  expect(index.days.get('2025-01-01')).toBe(entryIndex(visible.entries).days.get('2025-01-01'));
+  expect(index.active.get(root.id)?.has(today)).toBe(false);
+  const cleared = replaceEntryDays(zero, new Set([today]), [entry(hidden.id, today)]);
+  expect(entryIndex(visibleHabitSnapshot(habits, cleared).entries).days.has(today)).toBe(false);
+  expect(entryIndex(visibleHabitSnapshot(habits, cleared, hidden.id).entries).days.get(today)).toEqual([
+    entry(hidden.id, today),
+  ]);
 });

@@ -1,5 +1,6 @@
+import { HistoryNotice } from '@/features/HistoryNotice';
 import { booleanAnalysis } from '@/domain/booleanAnalysis';
-import { todayLocal } from '@/domain/entries';
+import { useLocalToday } from '@/features/useLocalToday';
 import type { Habit } from '@/domain/types';
 import { useApp } from '@/features/AppProvider';
 import { t } from '@/i18n';
@@ -19,6 +20,7 @@ type CalendarDialogProps = {
   color: string;
   onClose: () => void;
   booleanView?: boolean;
+  projection?: ReturnType<typeof booleanAnalysis>;
 };
 
 // Draft/write state stays in the dialog so editing does not rerender detail charts.
@@ -28,16 +30,17 @@ export function CalendarDialog({
   color,
   onClose,
   booleanView = false,
+  projection,
 }: CalendarDialogProps) {
   const { habits, entries, palette: c } = useApp(),
-    today = todayLocal();
+    today = useLocalToday();
   const [editingId, setEditingId] = useState(calendarHabits[0].id);
   const [ready, setReady] = useState(false);
   const habit = calendarHabits.find(item => item.id === editingId) ?? calendarHabits[0];
   const editing = useCalendarEditor(habit, today, onClose);
   const analysis = useMemo(
-    () => (booleanView ? booleanAnalysis(habits, entries) : { habits, entries }),
-    [booleanView, habits, entries],
+    () => (booleanView ? (projection ?? booleanAnalysis(habits, entries)) : { habits, entries }),
+    [booleanView, habits, entries, projection],
   );
   const displayHabits = useMemo(
     () => calendarHabits.map(item => analysis.habits.find(habit => habit.id === item.id) ?? item),
@@ -110,6 +113,7 @@ export function CalendarDialog({
                 </View>
               )}
               <Text style={{ color: c.text, marginTop: 8, fontWeight: '600' }}>{dateLabel(initialDate)}</Text>
+              <HistoryNotice />
               <CalendarTimeline
                 loading={!ready}
                 selected={displayHabits}

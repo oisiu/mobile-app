@@ -4,7 +4,7 @@ import Home from '../../app/(tabs)/index';
 import { CalendarEntryModal } from '../../src/features/insights/CalendarEntryModal';
 import React from 'react';
 import { act } from 'react-test-renderer';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { t } from '../../src/i18n';
 
 it('uses guarded navigation and exposes pending state when creating a habit from Home', async () => {
@@ -124,4 +124,31 @@ it('keeps Home cells mounted during rapid accessible history steps', async () =>
         node.props.accessibilityLabel === `Reading, ${addDays(state.today, -45)}, –`,
     ),
   ).toHaveLength(1);
+});
+
+it('writes to the new local day when Home stays open at midnight', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 8, 30, 23, 59, 59));
+    state.today = '2026-09-30';
+    state.app = { ...state.app, ready: true };
+    const root = await render(<Home />);
+    await act(async () =>
+      root.findAllByType('View' as React.ElementType)[0].props.onLayout({ nativeEvent: { layout: { width: 407 } } }),
+    );
+    state.today = '2026-10-01';
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    await press(
+      root.find(
+        node =>
+          node.type === ('Pressable' as React.ElementType) &&
+          node.props.accessibilityLabel === 'Reading, 2026-10-01, –',
+      ),
+    );
+    expect(state.app.changeEntry).toHaveBeenCalledWith(habit.id, state.today, 1);
+  } finally {
+    vi.useRealTimers();
+  }
 });

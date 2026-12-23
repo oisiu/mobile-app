@@ -1,21 +1,33 @@
+import { covered } from '@/features/provider/historyLoader';
+import { useApp } from '@/features/AppProvider';
 import { CalendarDayBackground } from '@/features/CalendarDayBackground';
 import { openPopover, type PopoverAnchor } from '@/features/AnchoredPopover';
 import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
-import { monthCalendarDays } from '@/utils/dates';
+import { memo } from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import { s, type Palette } from './calendarStyles';
 import type { CalendarCategory } from './useCalendarData';
 
 type Props = {
   month: string;
+  days: (string | null)[];
   today: string;
   dayHeight: number;
-  categoriesByDay: Map<string, CalendarCategory[]>;
+  categoriesForDay: (date: string) => CalendarCategory[];
   onSelectDate: (date: string, anchor: PopoverAnchor | null) => void;
   c: Palette;
 };
-export function CalendarMonthGrid({ month, today, dayHeight, categoriesByDay, onSelectDate, c }: Props) {
+export const CalendarMonthGrid = memo(function CalendarMonthGrid({
+  month,
+  days,
+  today,
+  dayHeight,
+  categoriesForDay,
+  onSelectDate,
+  c,
+}: Props) {
+  const { gaps } = useApp();
   const heading = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
     .formatToParts(new Date(`${month}-15T12:00:00`))
     .filter(part => part.type === 'month' || part.type === 'year')
@@ -35,11 +47,24 @@ export function CalendarMonthGrid({ month, today, dayHeight, categoriesByDay, on
         <View style={[s.monthRule, { backgroundColor: c.line }]} />
       </View>
       <View style={s.grid}>
-        {monthCalendarDays(month).map((date, index) => {
+        {days.map((date, index) => {
           if (!date) return <View key={`blank-${index}`} style={[s.daySlot, { height: dayHeight }]} />;
+          if (!covered(gaps, date))
+            return (
+              <View key={date} style={[s.daySlot, { height: dayHeight }]}>
+                <View
+                  accessible
+                  accessibilityLabel={date + ', ' + t('loadingHistory')}
+                  accessibilityState={{ busy: true, disabled: true }}
+                  style={[s.day, { backgroundColor: c.soft, borderColor: 'transparent' }]}
+                >
+                  <Text style={[s.dayNumber, { color: c.muted }]}>{Number(date.slice(-2))}</Text>
+                </View>
+              </View>
+            );
           const future = date > today,
             isToday = date === today,
-            categories = categoriesByDay.get(date) ?? [];
+            categories = categoriesForDay(date);
           const label = `${t('editDay')} ${date}, ${categories.length} ${t('categoryMarks')}${categories.length ? ', ' + categories.map(category => category.name).join(', ') : ''}`;
           return (
             <View key={date} style={[s.daySlot, { height: dayHeight }]}>
@@ -69,4 +94,4 @@ export function CalendarMonthGrid({ month, today, dayHeight, categoriesByDay, on
       </View>
     </View>
   );
-}
+});

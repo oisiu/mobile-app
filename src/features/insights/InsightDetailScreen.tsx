@@ -1,6 +1,11 @@
+import { branchDates } from '@/domain/aggregation';
+import { HistoryNotice } from '@/features/HistoryNotice';
+import { covered } from '@/features/provider/historyLoader';
+import { useHistoryRange } from '@/features/useHistoryRange';
+import { addDays, addMonths } from '@/utils/dates';
 import { ancestorPath } from '@/domain/moveDestinations';
 import { booleanAnalysis } from '@/domain/booleanAnalysis';
-import { useLocalToday } from './useLocalToday';
+import { useLocalToday } from '../useLocalToday';
 import { visibleHabitSnapshot } from '@/domain/habitVisibility';
 import type { PopoverAnchor } from '@/features/AnchoredPopover';
 import { useApp } from '@/features/AppProvider';
@@ -34,7 +39,7 @@ export default function InsightDetailScreen() {
       revealHidden?: string;
       revealedRoot?: string;
     }>(),
-    { habits: allHabits, entries: allEntries, palette: c } = useApp(),
+    { habits: allHabits, entries: allEntries, palette: c, gaps } = useApp(),
     { habits: storedHabits, entries: storedEntries } = useMemo(
       () => visibleHabitSnapshot(allHabits, allEntries, revealHidden === '1' ? (revealedRoot ?? id) : undefined),
       [allHabits, allEntries, id, revealHidden, revealedRoot],
@@ -46,8 +51,10 @@ export default function InsightDetailScreen() {
   useEffect(() => setAnalysisMode({ id, boolean: false }), [id]);
   const { habits, entries } = useMemo(
       () =>
-        booleanView ? booleanAnalysis(storedHabits, storedEntries) : { habits: storedHabits, entries: storedEntries },
-      [booleanView, storedHabits, storedEntries],
+        booleanView
+          ? booleanAnalysis(storedHabits, storedEntries, id)
+          : { habits: storedHabits, entries: storedEntries },
+      [booleanView, storedHabits, storedEntries, id],
     ),
     root = habits.find(h => h.id === id);
   const contentReady = useChartEntrance(id);
@@ -78,6 +85,17 @@ export default function InsightDetailScreen() {
     [root, contentReady, candidates, id, habits, entries, today],
   );
   const { calendarReady, historyReady, tailReady, onLayout, onScroll } = useDetailSectionReadiness(id, contentReady);
+  const complete = !gaps?.length;
+  const month = today.slice(0, 7);
+  const monthReady = useHistoryRange(month + '-01', today);
+  const compared = useHistoryRange(addMonths(month, -1) + '-01', addDays(month + '-01', -1), !!progress?.rows.length);
+  // An unfinished day can continue yesterday's streak. Require the day before the run too.
+  const unfinished = progress && !branchDates(habits, entries, id).has(today);
+  const requiredDays = (progress?.current ?? 0) + Number(!!unfinished);
+  const currentReady = covered(gaps, addDays(today, -requiredDays), today);
+  // Double the lookback for uninterrupted streaks instead of publishing every 90 days.
+  const lookback = 90 * 2 ** Math.ceil(Math.log2(Math.max(1, requiredDays / 90)));
+  useHistoryRange(addDays(today, -lookback), today, !!progress && !currentReady);
   const navigation = useResponsiveNavigation();
   useEffect(() => {
     setScoreIds(new Set([id]));
@@ -160,14 +178,21 @@ export default function InsightDetailScreen() {
           onEdit={() => navigation.push(editHref)}
           c={c}
         />
-        <DetailSummary progress={progress} type={root.type} c={c} />
+        <HistoryNotice />
+        <DetailSummary
+          currentReady={currentReady}
+          complete={complete}
+          progress={monthReady ? progress : null}
+          type={root.type}
+          c={c}
+        />
         <ConsistencyCard
           root={root}
           storedRoot={storedRoot}
           habits={storedHabits}
           entries={storedEntries}
           today={today}
-          ready={contentReady}
+          ready={contentReady && complete}
           ids={scoreIds}
           candidates={candidates}
           onFilter={anchor => openFilter('score', anchor)}
@@ -189,12 +214,16 @@ export default function InsightDetailScreen() {
             c={c}
           />
         </View>
-        {progress && progress.rows.length > 0 && (
+        {monthReady && progress && progress.rows.length > 0 && (
           <View style={{ marginBottom: 16 }}>
             <ProgressRows
               title={t('children') + ' · ' + t('thisMonth')}
               c={c}
-              roots={progress.rows.map(row => ({ ...row, color: colorFor(row.habit.id) }))}
+              roots={progress.rows.map(row => ({
+                ...row,
+                trend: compared ? row.trend : null,
+                color: colorFor(row.habit.id),
+              }))}
               elapsedDays={progress.elapsedDays}
               pending={navigation.pending}
               push={navigation.push}
@@ -214,7 +243,7 @@ export default function InsightDetailScreen() {
           c={c}
         />
 
-        {contentReady && tailReady ? (
+        {contentReady && tailReady && complete ? (
           <>
             <Streaks
               habit={candidate(streakId)}
@@ -259,6 +288,7 @@ export default function InsightDetailScreen() {
         <CalendarDialog
           initialDate={calendarZoom}
           calendarHabits={storedCalendarSelection}
+          projection={booleanView ? { habits, entries } : undefined}
           booleanView={booleanView}
           color={c.accent}
           onClose={() => setCalendarZoom(null)}

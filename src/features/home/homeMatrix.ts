@@ -1,5 +1,5 @@
 import { aggregateByDate, formatValue } from '@/domain/aggregation';
-import type { Entry, Habit, HabitNode } from '@/domain/types';
+import type { ActivityEntry, Habit, HabitNode } from '@/domain/types';
 
 export const homeRowHeight = 52;
 export const homeGroupGap = 6;
@@ -44,7 +44,7 @@ export function visibleHomeHabits(roots: HabitNode[], expanded: Set<string>) {
   return result;
 }
 
-export function homeDayValues(items: HomeHabitItem[], habits: Habit[], entries: Entry[], days: string[]) {
+export function homeDayValues(items: HomeHabitItem[], habits: Habit[], entries: ActivityEntry[], days: string[]) {
   // Preserve snapshot identity so adjacent windows reuse the shared entry index.
   return new Map(
     items.map(({ habit }) => {
