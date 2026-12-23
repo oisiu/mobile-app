@@ -13,7 +13,7 @@ import {
   countChildren,
   ensureGeneralChild,
   insertHabit,
-  loadEntries,
+  loadBranchEntries,
   loadHabits,
   normalizeSiblingOrder,
 } from './habitRows';
@@ -88,7 +88,7 @@ async function insertRoot(db: SQLiteDatabase, rootId: string, input: CreateHabit
 }
 
 async function applyTypeChange(db: SQLiteDatabase, rootId: string, typeChange: HabitTypeChange) {
-  const plan = planHabitTypeChange(await loadHabits(db), await loadEntries(db), rootId, typeChange);
+  const plan = planHabitTypeChange(await loadHabits(db), await loadBranchEntries(db, rootId), rootId, typeChange);
   const now = timestamp();
   for (const id of plan.habitIds) {
     await db.runAsync('UPDATE habits SET type=?,calendar_threshold=NULL,updated_at=? WHERE id=?', [

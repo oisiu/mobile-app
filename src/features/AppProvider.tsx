@@ -5,20 +5,45 @@ import { useAppearance } from './provider/useAppearance';
 import { useEntryWrites } from './provider/useEntryWrites';
 
 export type { ThemeMode } from './provider/useAppearance';
-type State = ReturnType<typeof useAppData> &
+type State = Omit<ReturnType<typeof useAppData>, 'refreshDates' | 'publishedRevision'> &
   ReturnType<typeof useAppearance> &
   ReturnType<typeof useEntryWrites> &
   ReturnType<typeof useSuccessToast>;
 const Context = createContext<State | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const { ready, error, retryStartup, repo, refresh, habits, entries } = useAppData();
+  const {
+    ready,
+    error,
+    retryStartup,
+    repo,
+    refresh,
+    refreshDates,
+    publishedRevision,
+    gaps,
+    historyFailed,
+    retryHistory,
+    requestHistory,
+    habits,
+    entries,
+  } = useAppData();
   const { themeReady, themeMode, setThemeMode, resolvedTheme, palette } = useAppearance();
   const { toast, showSuccess } = useSuccessToast();
-  const { changeEntry, changeBranchDay } = useEntryWrites({ repo, habits, refresh, showSuccess });
+  const { changeEntry, changeBranchDay } = useEntryWrites({
+    gaps,
+    repo,
+    habits,
+    refreshDates,
+    publishedRevision,
+    showSuccess,
+  });
   const value = useMemo(
     () => ({
       ready,
+      gaps,
+      historyFailed,
+      retryHistory,
+      requestHistory,
       themeReady,
       error,
       retryStartup,
@@ -37,6 +62,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       ready,
+      gaps,
+      historyFailed,
+      retryHistory,
+      requestHistory,
       themeReady,
       error,
       retryStartup,

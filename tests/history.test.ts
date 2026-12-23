@@ -2,6 +2,7 @@ import { buildQuarterHistoryWindow } from '../src/domain/detailWindow';
 import { describe, expect, it } from 'vitest';
 import {
   buildHistorySeries,
+  createHistoryReader,
   buildHistoryWindow,
   historyAxis,
   historyWeekLabel,
@@ -265,4 +266,16 @@ it.each(['number', 'duration', 'boolean'] as const)('aggregates %s across all th
   const series = buildHistorySeries([root], [root], records, window.buckets);
   expect(series[0].values.at(-1)).toBe(type === 'boolean' ? 3 : 9);
   expect(series[0].values.at(-2)).toBe(type === 'boolean' ? 1 : 5);
+});
+
+it('reuses History periods when prepending and isolates changed entries', () => {
+  const root = habit('root');
+  const buckets = buildHistoryWindow('week', '2026-09-08', '2026-09-08').buckets;
+  const entries = [entry('root', '2026-09-08', 4), entry('root', '2026-09-07', 6)];
+  const read = createHistoryReader([root], [root], entries);
+  const [recent] = read(buckets.slice(1));
+  const [extended] = read(buckets);
+  expect(extended.records[1]).toBe(recent.records[0]);
+  expect(extended.values.slice(0, 2)).toEqual([6, 4]);
+  expect(createHistoryReader([root], [root], [])(buckets)[0].values[1]).toBe(0);
 });

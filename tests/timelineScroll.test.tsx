@@ -85,3 +85,24 @@ it('allows another history request when new buckets still fit the same viewport 
   });
   expect(load).toHaveBeenCalledTimes(2);
 });
+
+it('preloads once while swiping toward older periods before the gesture ends', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const load = vi.fn();
+  await act(async () => {
+    renderer = create(<Harness keys={['a', 'b']} onLoadEarlier={load} />);
+  });
+  const props = renderer.root.findByType('ScrollView' as React.ElementType).props;
+  const move = (x: number) =>
+    props.onScroll({ nativeEvent: { contentOffset: { x }, layoutMeasurement: { width: 320 } } });
+  move(90);
+  props.onScrollBeginDrag();
+  move(120);
+  expect(load).not.toHaveBeenCalled();
+  move(100);
+  expect(load).toHaveBeenCalledOnce();
+  move(50);
+  props.onScrollEndDrag(event(0));
+  props.onMomentumScrollEnd(event(0));
+  expect(load).toHaveBeenCalledOnce();
+});

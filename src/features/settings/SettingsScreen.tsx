@@ -1,3 +1,4 @@
+import { HistoryNotice } from '@/features/HistoryNotice';
 import { openPopover, type PopoverAnchor } from '@/features/AnchoredPopover';
 import { useApp } from '@/features/AppProvider';
 import { t } from '@/i18n';
@@ -15,7 +16,7 @@ import { settingsStyles as s } from './settingsStyles';
 import { useSettingsData } from './useSettingsData';
 
 export default function SettingsScreen() {
-  const { palette: c } = useApp(),
+  const { palette: c, gaps } = useApp(),
     data = useSettingsData();
   const [popoverAnchor, setPopoverAnchor] = useState<PopoverAnchor | null>(null);
   const [showImportGuide, setShowImportGuide] = useState(false);
@@ -59,7 +60,7 @@ export default function SettingsScreen() {
           <SettingsAction
             icon="download-outline"
             label={t('importJson')}
-            disabled={dataDisabled}
+            disabled={dataDisabled || !!gaps?.length}
             onPress={data.importJson}
             color={c.accent}
           />
@@ -76,9 +77,19 @@ export default function SettingsScreen() {
           />
         </View>
         <Text style={[s.note, { color: c.muted }]}>{t('safeMergeHelp')}</Text>
+        {data.importing && data.transferProgress && (
+          <Text accessibilityLiveRegion="polite" style={{ color: c.muted }}>
+            {data.transferProgress}
+          </Text>
+        )}
         <HiddenCategories />
         <HelpSection />
-        <AdvancedSection deleting={data.deleting} disabled={dataDisabled} onDelete={data.deleteData} />
+        {gaps?.length ? <HistoryNotice pending /> : null}
+        <AdvancedSection
+          deleting={data.deleting}
+          disabled={dataDisabled || !!gaps?.length}
+          onDelete={data.deleteData}
+        />
       </ScrollView>
       {data.exportKind && <ExportScopePopover anchor={popoverAnchor} data={data} />}
       <ImportGuidePopover visible={showImportGuide} anchor={popoverAnchor} onClose={() => setShowImportGuide(false)} />

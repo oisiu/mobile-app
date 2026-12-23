@@ -106,3 +106,16 @@ it('reveals reorderable children under a single root and steps within their pare
   await act(async () => handles()[1].props.onStep(-1));
   expect(move).toHaveBeenCalledExactlyOnceWith('papers', habit.id, 0);
 });
+
+it('limits date swipes to value cells and disables them during reordering', async () => {
+  const { root, label } = await setup();
+  const swipes = () => root.findAllByType('GestureDetector' as React.ElementType);
+  expect(swipes()).toHaveLength(2);
+  for (const swipe of swipes()) {
+    expect(swipe.props.gesture).toMatchObject({ enabled: true, activeOffsetX: [-10, 10], failOffsetY: [-10, 10] });
+    expect(swipe.findAllByType('Pressable' as React.ElementType).length).toBeGreaterThan(0);
+    expect(swipe.findAllByType('TouchableOpacity' as React.ElementType)).toHaveLength(0);
+  }
+  await act(async () => label('Reading').props.onLongPress());
+  expect(swipes().every(swipe => !swipe.props.gesture.enabled)).toBe(true);
+});

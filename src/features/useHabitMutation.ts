@@ -2,14 +2,17 @@ import { useRef, useState } from 'react';
 import { Alert, Keyboard } from 'react-native';
 import { t } from '@/i18n';
 
-export function useHabitMutation(refresh: () => Promise<void>, refreshFailureHelp = t('habitSavedRefreshFailedHelp')) {
+export function useHabitMutation(
+  refresh: (mode?: 'habits') => Promise<void>,
+  refreshFailureHelp = t('habitSavedRefreshFailedHelp'),
+) {
   const pending = useRef(false),
     completion = useRef<null | (() => void)>(null);
   const [busy, setBusy] = useState(false),
     [needsRefresh, setNeedsRefresh] = useState(false);
   const publish = async () => {
     try {
-      await refresh();
+      await refresh('habits');
     } catch {
       setNeedsRefresh(true);
       Alert.alert(t('habitSavedRefreshFailed'), refreshFailureHelp);

@@ -1,23 +1,23 @@
-import { aggregate } from '@/domain/aggregation';
-import { branchRecords } from '@/domain/branchDay';
+import { aggregationIndex } from '@/domain/aggregation';
 import type { HabitNode } from '@/domain/types';
 import { useApp } from '@/features/AppProvider';
-import {
-  calendarDraft,
-  calendarEntry,
-  calendarInputValue,
-  type CalendarDraft,
-} from '@/features/insights/calendarEntry';
+import { calendarDraft, calendarInputValue, type CalendarDraft } from '@/features/insights/calendarEntry';
 import { useRetryableEntryWrite } from '@/features/useRetryableEntryWrite';
 import { t } from '@/i18n';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
 type DraftUpdate = CalendarDraft | null | ((current: CalendarDraft | null) => CalendarDraft | null);
 
 export function useHomeEntries(today: string) {
   const { habits, entries } = useApp();
+  const index = aggregationIndex(habits, entries);
+  // A new entry snapshot should not invalidate every memoized day cell's tap handler.
+  const currentIndex = useRef(index);
+  useLayoutEffect(() => {
+    currentIndex.current = index;
+  }, [index]);
   const write = useRetryableEntryWrite();
   const { run, isBusy } = write;
   const [dialog, setDialog] = useState<(CalendarDraft & { habit: HabitNode }) | null>(null);
@@ -33,23 +33,28 @@ export function useHomeEntries(today: string) {
   const toggle = useCallback(
     async (habit: HabitNode, date: string) => {
       if (date > today || isBusy()) return;
-      const hasDescendantRecords = branchRecords(habits, entries, habit, date).some(
-        record => !record.direct && (habit.type !== 'boolean' || record.entry.value > 0),
-      );
+      const snapshot = currentIndex.current;
+      const direct = snapshot.directId(habit.id);
+      const hasDescendantRecords = snapshot
+        .leafIds(habit.id)
+        .some(id => id !== direct && (habit.type === 'boolean' ? snapshot.active(id, date) : snapshot.has(id, date)));
       if (hasDescendantRecords) {
         setBranchDialog({ habit, date });
         return;
       }
       if (habit.type !== 'boolean') {
-        setDialog({ ...calendarDraft(habit, date, calendarEntry(habit, habits, entries, date)?.value ?? null), habit });
+        setDialog({
+          ...calendarDraft(habit, date, snapshot.has(direct, date) ? snapshot.value(direct, date) : null),
+          habit,
+        });
         return;
       }
-      const active = aggregate(habits, entries, habit.id, new Set([date]));
+      const active = snapshot.active(direct, date);
       // A tap has no editor to retry from, so a failed refresh is only reported.
       const saved = await run({ habitId: habit.id, date, value: active ? null : 1 }, { retryable: false, quiet: true });
       if (saved) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     },
-    [today, habits, entries, run, isBusy],
+    [today, run, isBusy],
   );
 
   const persist = async (value: number | null) => {
@@ -93,7 +98,7 @@ export function useHomeEntries(today: string) {
     updateEditor,
     save,
     clear: () => persist(null),
-    closeBranch: () => setBranchDialog(null),
-    hasRecord: !!dialog && !!calendarEntry(dialog.habit, habits, entries, dialog.date),
+    closeBranch: useCallback(() => setBranchDialog(null), []),
+    hasRecord: !!dialog && index.has(index.directId(dialog.habit.id), dialog.date),
   };
 }

@@ -20,6 +20,7 @@ export function PieCategoryFilter({
   c: typeof light;
 }) {
   const [popoverAnchor, setPopoverAnchor] = useState<PopoverAnchor | null>(null);
+  const selectedIds = new Set(selected.map(item => item.id));
   const [open, setOpen] = useState(false),
     close = () => setOpen(false);
   const toggle = (id: string) => {
@@ -82,7 +83,7 @@ export function PieCategoryFilter({
       >
         <ScrollView>
           {roots.map(({ habit }) => {
-            const checked = selected.some(item => item.id === habit.id);
+            const checked = selectedIds.has(habit.id);
             return (
               <TouchableOpacity
                 key={habit.id}

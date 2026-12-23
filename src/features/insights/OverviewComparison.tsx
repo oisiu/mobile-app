@@ -1,3 +1,7 @@
+import { useHistoryRange } from '@/features/useHistoryRange';
+import { covered } from '@/features/provider/historyLoader';
+import { useApp } from '@/features/AppProvider';
+import { DeferredCardSkeleton } from './DetailSkeletons';
 import { Text } from '@/theme/Typography';
 import { openPopover, PopoverAnchor } from '../AnchoredPopover';
 import { OverviewLegend } from './OverviewLegend';
@@ -9,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StrengthChart } from './StrengthChart';
 import { SelectionPopover } from '../SelectionPopover';
 import { buildStrengthWindow, strengthWindowLabel } from '@/domain/strengthWindow';
-import { Entry, Habit } from '@/domain/types';
+import { ActivityEntry, Habit } from '@/domain/types';
 import { light } from '@/theme';
 import { t } from '@/i18n';
 
@@ -30,7 +34,7 @@ export function OverviewComparison({
   history?: boolean;
   roots: { habit: Habit; color: string }[];
   habits: Habit[];
-  entries: Entry[];
+  entries: ActivityEntry[];
   today: string;
   c: typeof light;
 }) {
@@ -42,24 +46,28 @@ export function OverviewComparison({
     period !== 'year' ? anchor : anchor.slice(0, 4) === today.slice(0, 4) ? today : anchor.slice(0, 4) + '-12-31';
   const scale = period === 'year' ? 'quarter' : period,
     window = useMemo(() => buildStrengthWindow(scale, chartAnchor, today), [scale, chartAnchor, today]);
+  const { gaps } = useApp();
+  const rangeReady = useHistoryRange(window.start, window.end, history);
+  const loaded = history ? rangeReady : covered(gaps, '0000-01-01', window.end);
   const current = window.start === useMemo(() => buildStrengthWindow(scale, today, today).start, [scale, today]);
   const selected = useMemo(() => {
     const matching = roots.filter(item => ids === null || ids.has(item.habit.id));
     return matching.length ? matching : roots;
   }, [roots, ids]);
-  const highlightedId = selected.some(item => item.habit.id === highlight) ? highlight : null;
+  const colors = useMemo(() => new Map(selected.map(item => [item.habit.id, item.color])), [selected]);
+  const highlightedId = highlight && colors.has(highlight) ? highlight : null;
   const title = t(history ? 'history' : 'score');
   const historySeries = useMemo(
     () =>
-      history
+      history && loaded
         ? buildRootActivitySeries(
             selected.map(item => item.habit),
             habits,
             entries,
             window.buckets,
-          ).map(item => ({ ...item, color: selected.find(value => value.habit.id === item.habit.id)!.color }))
+          ).map(item => ({ ...item, color: colors.get(item.habit.id)! }))
         : [],
-    [history, selected, habits, entries, window.buckets],
+    [history, selected, habits, entries, window.buckets, colors, loaded],
   );
   const toggle = (id: string) =>
     setIds(() => {
@@ -69,6 +77,7 @@ export function OverviewComparison({
       } else next.add(id);
       return next;
     });
+  if (history && !loaded && roots.length) return <DeferredCardSkeleton c={c} chart="history" />;
   return (
     <View style={[s.card, { backgroundColor: c.card }]}>
       <View style={s.header}>
@@ -109,6 +118,7 @@ export function OverviewComparison({
             />
           ) : (
             <StrengthChart
+              loading={!loaded}
               habit={selected[0].habit}
               selected={selected}
               habits={habits}
@@ -170,18 +180,14 @@ export function OverviewComparison({
               key={item.habit.id}
               accessibilityRole="checkbox"
               accessibilityLabel={item.habit.name}
-              accessibilityState={{ checked: selected.some(value => value.habit.id === item.habit.id) }}
+              accessibilityState={{ checked: colors.has(item.habit.id) }}
               onPress={() => toggle(item.habit.id)}
               style={s.choice}
             >
               <Text style={{ flex: 1, color: c.text, fontSize: 16 }}>
                 {item.habit.emoji} {item.habit.name}
               </Text>
-              <Ionicons
-                name={selected.some(value => value.habit.id === item.habit.id) ? 'checkbox' : 'square-outline'}
-                size={23}
-                color={c.accent}
-              />
+              <Ionicons name={colors.has(item.habit.id) ? 'checkbox' : 'square-outline'} size={23} color={c.accent} />
             </TouchableOpacity>
           ))}
         </ScrollView>

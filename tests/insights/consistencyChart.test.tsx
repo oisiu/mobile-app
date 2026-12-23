@@ -8,7 +8,7 @@ import { expect, it, vi } from 'vitest';
 import { light } from '../../src/theme';
 import InsightDetailScreen from '../../src/features/insights/InsightDetailScreen';
 import { StrengthChart } from '../../src/features/insights/StrengthChart';
-import { habitStrength, strengthSummary } from '../../src/domain/habitStrength';
+import { createStrengthReader, strengthSummary } from '../../src/domain/habitStrength';
 
 it('adds month and year context to daily Consistency labels including the current month', async () => {
   const dates = ['2025-12-31', '2026-01-01', '2026-01-02', '2026-02-01', '2026-02-08'];
@@ -152,7 +152,7 @@ it('keeps real Consistency axes visible without calculating data during loading'
   const root = await render(<InsightDetailScreen />),
     chart = root.findByType(StrengthChart);
   expect(chart.props.loading).toBe(true);
-  expect(habitStrength).not.toHaveBeenCalled();
+  expect(createStrengthReader).not.toHaveBeenCalled();
   expect(strengthSummary).not.toHaveBeenCalled();
   expect(chart.findAllByType('Polyline' as React.ElementType)).toHaveLength(0);
   expect(chart.findAllByType('SvgText' as React.ElementType).some(node => node.props.children === '100%')).toBe(true);

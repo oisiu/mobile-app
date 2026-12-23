@@ -1,9 +1,13 @@
-import { todayLocal } from '@/domain/entries';
+import { addDays } from '@/utils/dates';
+import { HistoryNotice } from '@/features/HistoryNotice';
+import { useHistoryRange } from '@/features/useHistoryRange';
+import { covered } from '@/features/provider/historyLoader';
+import { useLocalToday } from '@/features/useLocalToday';
 import { buildTree } from '@/domain/tree';
 import { useApp } from '@/features/AppProvider';
-import { habitRoutePath } from '@/features/habitRoutes';
+import { habitListPrefetch } from '@/features/habitListPrefetch';
 import { HiddenCategories } from '@/features/settings/HiddenCategories';
-import { usePrefetchRoutes, useResponsiveNavigation } from '@/features/useResponsiveNavigation';
+import { useResponsiveNavigation } from '@/features/useResponsiveNavigation';
 import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
 import { useMemo, useState } from 'react';
@@ -14,7 +18,7 @@ import { HomeHabitRow } from './HomeHabitRow';
 import { HomeActions } from './HomeActions';
 import { HomeHeader } from './HomeHeader';
 import { HomeEntryDialogs } from './HomeEntryDialogs';
-import { homeDayValues, visibleHomeHabits } from './homeMatrix';
+import { visibleHomeHabits } from './homeMatrix';
 import { s } from './homeStyles';
 import { HABIT_COLUMN_WIDTH } from './dateWindow';
 import { useHomeDates } from './useHomeDates';
@@ -24,8 +28,8 @@ import { useHomeOrdering } from './useHomeOrdering';
 import { useHiddenCategoriesReveal } from './useHiddenCategoriesReveal';
 
 export default function HomeScreen() {
-  const { ready, error, habits, entries, showSuccess, palette: c } = useApp(),
-    today = todayLocal();
+  const { ready, error, gaps, habits, entries, showSuccess, palette: c } = useApp(),
+    today = useLocalToday();
   const [width, setWidth] = useState(0),
     [expanded, setExpanded] = useState(new Set<string>());
   const allTree = useMemo(() => buildTree(habits), [habits]);
@@ -47,6 +51,12 @@ export default function HomeScreen() {
   const visibleHabits = useMemo(() => visibleHomeHabits(tree, expanded), [tree, expanded]);
   const navigation = useResponsiveNavigation(),
     timeline = useHomeDates(today, width);
+  useHistoryRange(timeline.days[timeline.days.length - 1], timeline.days[0]);
+  useHistoryRange(addDays(timeline.anchor, -4), timeline.anchor);
+  const loadedDays = useMemo(
+    () => (gaps?.length ? timeline.days.filter(date => covered(gaps, date)) : timeline.days),
+    [gaps, timeline.days],
+  );
   const ordering = useHomeOrdering(visibleHabits),
     editing = useHomeEntries(today);
   const mode = useReorderMode(canReorder, ordering.cancelDrag);
@@ -56,12 +66,6 @@ export default function HomeScreen() {
         mode.enter();
       }
     : undefined;
-  const dayValues = useMemo(
-    () => homeDayValues(visibleHabits, habits, entries, timeline.days),
-    [visibleHabits, habits, entries, timeline.days],
-  );
-  usePrefetchRoutes(visibleHabits.map(({ habit }) => habitRoutePath('insight', habit.id)));
-
   const hiddenReveal = useHiddenCategoriesReveal(showSuccess);
 
   if (!ready)
@@ -96,10 +100,12 @@ export default function HomeScreen() {
           onToggleAll={groups.size ? () => setExpanded(allExpanded ? new Set() : groups) : undefined}
         />
       </HomeHeader>
+      <HistoryNotice />
       {width > HABIT_COLUMN_WIDTH && (
         <GestureHandlerRootView style={s.timeline}>
           <HomeDateHeader timeline={timeline} today={today} c={c} />
           <FlatList
+            {...habitListPrefetch}
             scrollEnabled={!ordering.ordering}
             nestedScrollEnabled
             directionalLockEnabled
@@ -130,7 +136,9 @@ export default function HomeScreen() {
                 start={timeline.range.start}
                 end={timeline.range.end}
                 dateTrackX={timeline.dateTrackX}
-                values={dayValues.get(item.habit.id)}
+                valueSwipe={timeline.valueSwipe}
+                entries={entries}
+                days={loadedDays}
                 onToggle={editing.toggle}
                 onBranch={editing.openBranch}
               />

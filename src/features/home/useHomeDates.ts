@@ -11,6 +11,7 @@ export function useHomeDates(today: string, width: number) {
     [historyDays, setHistoryDays] = useState(60);
   const visibleFirstDay = useRef(0),
     dateScroll = useRef<ScrollViewInstance>(null);
+  const nativeOffset = useRef(0);
   const [dateScrollX] = useState(() => new Animated.Value(0));
   const dateTrackX = useMemo(() => Animated.multiply(dateScrollX, -1), [dateScrollX]);
   const pendingScroll = useRef<{ index: number; animated: boolean } | null>(null);
@@ -31,10 +32,8 @@ export function useHomeDates(today: string, width: number) {
   const updateOffset = useCallback(
     (event: ScrollEvent) => {
       if (width <= HABIT_COLUMN_WIDTH) return;
-      const index = Math.max(
-        0,
-        Math.min(historyDays - HOME_VISIBLE_DAYS, Math.floor(event.nativeEvent.contentOffset.x / dayWidth)),
-      );
+      nativeOffset.current = event.nativeEvent.contentOffset.x;
+      const index = Math.max(0, Math.min(historyDays - HOME_VISIBLE_DAYS, Math.floor(nativeOffset.current / dayWidth)));
       reveal(index);
     },
     [width, dayWidth, historyDays, reveal],
@@ -48,6 +47,28 @@ export function useHomeDates(today: string, width: number) {
     [dateScrollX, updateOffset],
   );
   const finishDateScroll = updateOffset;
+  // Drive the same native scroll view from a row so all tracks share one offset.
+  const swipeStart = useRef(0);
+  const valueSwipe = useMemo(() => {
+    const limit = (historyDays - HOME_VISIBLE_DAYS) * dayWidth;
+    const clamp = (x: number) => Math.max(0, Math.min(limit, x));
+    return {
+      start() {
+        swipeStart.current = nativeOffset.current;
+      },
+      move(translation: number) {
+        dateScroll.current?.scrollTo({ x: clamp(swipeStart.current - translation), animated: false });
+      },
+      finish(translation: number, velocity: number) {
+        const x = clamp(swipeStart.current - translation);
+        // Keep the glide after a flick within one visible page.
+        const page = dayWidth * HOME_VISIBLE_DAYS;
+        const glide = Math.max(-page, Math.min(page, velocity * 0.15));
+        const target = clamp(x - glide);
+        dateScroll.current?.scrollTo({ x: target, animated: Math.abs(target - x) > 1 });
+      },
+    };
+  }, [dayWidth, historyDays]);
   const moveTo = (index: number, animated: boolean) => {
     const target = Math.max(0, index);
     reveal(target);
@@ -55,7 +76,10 @@ export function useHomeDates(today: string, width: number) {
       // An edge action can leave state unchanged, so no commit would flush a queued jump.
       pendingScroll.current = null;
       const x = target * dayWidth;
-      if (!animated) dateScrollX.setValue(x);
+      if (!animated) {
+        nativeOffset.current = x;
+        dateScrollX.setValue(x);
+      }
       dateScroll.current?.scrollTo({ x, animated });
       return;
     }
@@ -76,7 +100,10 @@ export function useHomeDates(today: string, width: number) {
     if (!pending) return;
     pendingScroll.current = null;
     const x = pending.index * dayWidth;
-    if (!pending.animated) dateScrollX.setValue(x);
+    if (!pending.animated) {
+      nativeOffset.current = x;
+      dateScrollX.setValue(x);
+    }
     dateScroll.current?.scrollTo({ x, animated: pending.animated });
   });
   const moveDates = (amount: number) => {
@@ -93,6 +120,7 @@ export function useHomeDates(today: string, width: number) {
     range,
     dateScroll,
     dateTrackX,
+    valueSwipe,
     onDateScroll,
     finishDateScroll,
     moveDates,

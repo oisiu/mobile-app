@@ -1,4 +1,4 @@
-import { mocks, root, child, record, renderer, render, native, button } from './insightsComponentsHarness';
+import { root, child, record, renderer, render, native, button } from './insightsComponentsHarness';
 import React from 'react';
 import { act } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
@@ -95,17 +95,11 @@ it('renders Frequency history only for the selected branch and excludes future m
     />,
   );
   const labels = renderer.root.findAll(node => (node.type as unknown) === 'Text').map(node => node.props.children);
-  expect(labels[2]).toBe('Sep 12');
+  expect(native('List').props.data).toHaveLength(169);
   expect(labels).toContain('Sep');
   const cells = renderer.root.findAll(node => (node.type as unknown) === 'View' && node.props.accessibilityLabel);
-  expect(cells).toHaveLength(169 * 7);
+  expect(cells).toHaveLength(8 * 7);
   expect(cells.some(node => /^September 2026, .*: 1 \/ /.test(node.props.accessibilityLabel))).toBe(true);
-  expect(mocks.scrollToEnd).toHaveBeenCalledWith({ animated: false });
-  await act(async () => {
-    native('ScrollView').props.onLayout();
-    native('ScrollView').props.onContentSizeChange();
-  });
-  expect(mocks.scrollToEnd).toHaveBeenCalledTimes(3);
 });
 
 it('shows no streak for zero, unrelated, or future activity', async () => {

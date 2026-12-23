@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { habitStrength, strengthSummary } from '../src/domain/habitStrength';
+import { createStrengthReader, habitStrength, strengthSummary } from '../src/domain/habitStrength';
 import { Entry, Habit } from '../src/domain/types';
 import { addDays } from '../src/utils/dates';
 const habit: Habit = {
@@ -99,4 +99,16 @@ it('keeps summary totals deduplicated across children and zero for empty habits'
     yearChange: 0,
     total: 0,
   });
+});
+
+it('keeps recent scores when adding earlier periods and includes activity before the new window', () => {
+  const entries = [entry('2025-12-10'), entry('2026-01-03'), entry('2026-01-09')];
+  const buckets = [bucket('2026-01-01', '2026-01-02'), bucket('2026-01-05'), bucket('2026-01-09')];
+  const read = createStrengthReader(habit, [habit], entries);
+  const recent = read(buckets.slice(1));
+  const extended = read(buckets);
+  expect(extended.slice(1)).toEqual(recent);
+  const expected = habitStrength(habit, [habit], entries, buckets);
+  extended.forEach((value, index) => expect(value).toBeCloseTo(expected[index], 10));
+  expect(read(buckets)).toEqual(extended);
 });

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { addDays, addMonths } from '../../utils/dates';
-import { todayLocal } from '../../domain/entries';
+import { useLocalToday } from '@/features/useLocalToday';
 import { t } from '../../i18n';
 import { light } from '../../theme';
 
@@ -19,7 +19,7 @@ export function BranchDatePicker({
   c: typeof light;
 }) {
   const [month, setMonth] = useState(date.slice(0, 7)),
-    today = todayLocal();
+    today = useLocalToday();
   const first = `${month}-01`,
     offset = (new Date(`${first}T12:00:00`).getDay() + 6) % 7;
   const days = Array.from({ length: 42 }, (_, i) => addDays(first, i - offset));

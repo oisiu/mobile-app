@@ -51,7 +51,7 @@ Conversion rules:
 - Use ISO 8601 timestamps. Preserve the source timezone when known; otherwise use "UTC".
 - Preserve all source records. Do not calculate parent totals or duplicate a child value into its parent.
 - Do not invent completion records, quantities, dates, or durations. If the source is ambiguous or has conflicting same-day records, ask the user before producing the final JSON. Convert known duration units into whole seconds. Preserve zero values. Never silently discard records.
-- Use the current conversion time for exportedAt, not the example timestamp. Keep IDs deterministic; use a deterministic General ID derived from its parent. Keep output below 5 MiB.
+- Use the current conversion time for exportedAt, not the example timestamp. Keep IDs deterministic; use a deterministic General ID derived from its parent.
 
 Before returning the JSON, verify all IDs are unique, references resolve, sibling ordering is valid, dates and values follow the rules, and the output parses as strict JSON.`;
 
@@ -106,7 +106,7 @@ Reglas de conversión:
 - Usa marcas de tiempo ISO 8601. Conserva la zona horaria de origen si se conoce; en caso contrario, usa "UTC".
 - Conserva todos los registros de origen. No calcules totales de los padres ni dupliques en ellos los valores de sus hijos.
 - No inventes registros, cantidades, fechas ni duraciones. Si el origen es ambiguo o contiene registros incompatibles del mismo día, pregunta antes de producir el JSON final. Convierte las unidades conocidas de duración a segundos enteros. Conserva los ceros. Nunca descartes registros sin avisar.
-- Usa la hora de conversión actual para exportedAt, no la fecha del ejemplo. Mantén los ID deterministas; deriva el ID de General del de su padre. El resultado debe ocupar menos de 5 MiB.
+- Usa la hora de conversión actual para exportedAt, no la fecha del ejemplo. Mantén los ID deterministas; deriva el ID de General del de su padre.
 
 Antes de devolver el JSON, verifica que los ID sean únicos, las referencias existan, el orden entre hermanos sea válido, las fechas y los valores cumplan las reglas y el resultado sea JSON estricto.`;
 

@@ -70,7 +70,7 @@ describe('Insights Calendar editing', () => {
     expect(calendarDraft(duration, date, 7200)).toMatchObject({ unit: 'hours', value: '2' });
     expect(calendarDraft(duration, date, 90)).toMatchObject({ unit: 'minutes', value: '1.5' });
   });
-  it.each([1, 59, 60, 90, 3599, 3600, 5400, 86399])('preserves %s seconds across unit changes', seconds => {
+  it.each([1, 31, 59, 60, 90, 3599, 3600, 5400, 86399])('preserves %s seconds across unit changes', seconds => {
     const duration = habit('duration', 'duration'),
       draft = calendarDraft(duration, date, seconds),
       hours = changeCalendarUnit(draft, 'hours'),
@@ -80,6 +80,7 @@ describe('Insights Calendar editing', () => {
   });
   it('preserves incomplete drafts when changing units and rejects invalid saves', () => {
     const duration = habit('duration', 'duration');
+    expect(calendarInputValue(duration, { date, unit: 'hours', value: '9007199254740991' })).toBeNull();
     for (const value of ['', '.']) {
       const draft = { date, unit: 'minutes' as const, value };
       expect(changeCalendarUnit(draft, 'hours').value).toBe(value);

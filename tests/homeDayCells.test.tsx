@@ -122,3 +122,34 @@ it('marks today in the date header and keeps header chunks aligned with value ch
   const numbers = renderer.root.findAllByType('Text' as React.ElementType).filter(node => node.props.style?.[1]?.color);
   expect(numbers.filter(node => node.props.style[1].color === light.accent)).toHaveLength(2);
 });
+
+const touchAt = (pageX: number, pageY = 50) => ({ nativeEvent: { pageX, pageY } });
+
+it('rejects short swipes even after returning to the start, then accepts a fresh tap with slight movement', async () => {
+  await render(0);
+  const props = cell(today)!.props;
+  props.onTouchStart(touchAt(100));
+  props.onPressMove(touchAt(108));
+  props.onPressMove(touchAt(100));
+  props.onLongPress(touchAt(100));
+  props.onPress(touchAt(100));
+  expect(onToggle).not.toHaveBeenCalled();
+  expect(onBranch).not.toHaveBeenCalled();
+  props.onTouchStart(touchAt(100));
+  props.onPress(touchAt(103, 52));
+  expect(onToggle).toHaveBeenCalledExactlyOnceWith(habit, today);
+});
+
+it('checks release distance without a move event and keeps accessibility actions available', async () => {
+  await render(0);
+  const props = cell(today)!.props;
+  for (const end of [touchAt(92), touchAt(100, 58), touchAt(105, 55)]) {
+    props.onTouchStart(touchAt(100));
+    props.onPress(end);
+  }
+  expect(onToggle).not.toHaveBeenCalled();
+  props.onPress({ nativeEvent: {} });
+  props.onAccessibilityAction();
+  expect(onToggle).toHaveBeenCalledExactlyOnceWith(habit, today);
+  expect(onBranch).toHaveBeenCalledExactlyOnceWith(habit, today);
+});

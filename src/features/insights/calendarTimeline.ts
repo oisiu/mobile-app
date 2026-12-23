@@ -1,3 +1,4 @@
+import { todayLocal } from '@/domain/entries';
 import { addDays, addMonths } from '@/utils/dates';
 
 export function buildCalendarTimeline(firstMonth: string, today: string, throughMonth = false) {
@@ -8,7 +9,12 @@ export function buildCalendarTimeline(firstMonth: string, today: string, through
   const weekday = (new Date(`${last}T12:00:00`).getDay() + 6) % 7,
     end = addDays(last, 6 - weekday);
   const dates: string[] = [];
-  for (let date = start; date <= end; date = addDays(date, 1)) dates.push(date);
+  const cursor = new Date(`${start}T12:00:00`),
+    limit = new Date(`${end}T12:00:00`);
+  while (cursor <= limit) {
+    dates.push(todayLocal(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
   const weeks = Array.from({ length: dates.length / 7 }, (_, week) => dates.slice(week * 7, week * 7 + 7));
   return { start, monthEnd, dates, weeks };
 }

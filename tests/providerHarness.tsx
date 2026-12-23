@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, create, ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { Entry, Habit } from '../src/domain/types';
+import { ActivityEntry, Entry, Habit } from '../src/domain/types';
 import { AppProvider, useApp } from '../src/features/AppProvider';
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   editBranchDay: vi.fn(),
   habits: vi.fn(),
   entries: vi.fn(),
+  lastEntryThrough: vi.fn(),
   open: vi.fn(),
   migrate: vi.fn(),
   close: vi.fn(),
@@ -35,12 +36,13 @@ vi.mock('../src/data/repository', () => ({
     clearEntry = mocks.clearEntry;
     editBranchDay = mocks.editBranchDay;
     habits = mocks.habits;
-    entries = mocks.entries;
+    activity = mocks.entries;
+    lastEntryThrough = mocks.lastEntryThrough;
   },
 }));
 
 let renderer: ReactTestRenderer, current: ReturnType<typeof useApp>;
-let snapshots: { habits: Habit[]; entries: Entry[] }[];
+let snapshots: { habits: Habit[]; entries: ActivityEntry[] }[];
 function Consumer() {
   const value = useApp();
   React.useEffect(() => {
@@ -67,6 +69,7 @@ beforeEach(async () => {
   mocks.migrate.mockReset().mockResolvedValue(undefined);
   mocks.storage.mockReset().mockResolvedValue(null);
   mocks.habits.mockReset().mockResolvedValue([]);
+  mocks.lastEntryThrough.mockReset().mockResolvedValue(null);
   mocks.entries.mockReset().mockResolvedValue([]);
   mocks.saveEntry.mockReset().mockResolvedValue(undefined);
   mocks.clearEntry.mockReset().mockResolvedValue(undefined);

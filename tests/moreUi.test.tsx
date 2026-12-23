@@ -105,3 +105,18 @@ it('shows localized guidance when the browser cannot open a link', async () => {
   await flush();
   expect(mock.alert).toHaveBeenLastCalledWith(t('linkFailed'), t('linkFailedHelp'));
 });
+
+it('consumes the last deletion confirmation only once even if invoked again after completion', async () => {
+  const root = await render();
+  await press(action(root, 'advancedSettings'));
+  await press(action(root, 'deleteAllData'));
+  for (let i = 0; i < 2; i++) await act(async () => mock.alert.mock.calls.at(-1)![2][1].onPress());
+  const erase = mock.alert.mock.calls.at(-1)![2][1].onPress;
+  await act(async () => {
+    erase();
+    erase();
+  });
+  await act(async () => erase());
+  expect(repo.deleteAllData).toHaveBeenCalledOnce();
+  expect(mock.app.refresh).toHaveBeenCalledExactlyOnceWith('deleted');
+});

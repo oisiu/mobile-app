@@ -1,3 +1,4 @@
+import { buildTimelineBuckets } from '../../src/domain/chartTimeline';
 import { state, habit, renderer, mount, render, press, button } from '../support/screenHarness';
 import { HistoryChart } from '../../src/features/insights/HistoryChart';
 import React from 'react';
@@ -160,4 +161,62 @@ it('expands History spacing for readable totals without widening its bars', asyn
   const bars = root.findAllByType('Rect' as React.ElementType);
   expect(bars[1].props.x - bars[0].props.x).toBeGreaterThan(22);
   expect(bars.every(bar => bar.props.width === 12)).toBe(true);
+});
+
+it('keeps a visible month in place when an older total widens every bar slot', async () => {
+  const scrollTo = vi.fn(),
+    load = vi.fn();
+  const chart = (count: number) => {
+    const buckets = buildTimelineBuckets('month', state.today, count);
+    const values = buckets.map((_, i) => (count === 48 && i === 0 ? 999 : 5));
+    return (
+      <HistoryChart
+        timeline
+        showValues
+        buckets={buckets}
+        series={[{ habit, color: light.accent, values }]}
+        bucketSize="month"
+        type="number"
+        c={light}
+        onLoadEarlier={load}
+      />
+    );
+  };
+  await act(async () => {
+    mount(chart(36), { createNodeMock: () => ({ scrollTo, scrollToEnd: vi.fn() }) });
+  });
+  const scroll = () => renderer.root.findByType('ScrollView' as React.ElementType).props;
+  const barX = (index: number) => {
+    // Adjacent SVG tiles both render bars at a tile boundary.
+    const positions = new Set(
+      renderer.root.findAllByType('Rect' as React.ElementType).map(node => node.props.x as number),
+    );
+    return scroll().style.marginLeft + [...positions][index];
+  };
+  const before = barX(0);
+  await act(async () => scroll().onContentSizeChange(792));
+  await act(async () => renderer.update(chart(48)));
+  await act(async () => scroll().onContentSizeChange(1248));
+  expect(barX(12) - scrollTo.mock.lastCall![0].x).toBeCloseTo(before);
+});
+
+it('loads more years when the measured History viewport fits the full initial chart', async () => {
+  const buckets = buildTimelineBuckets('year', state.today, 12),
+    load = vi.fn();
+  const root = await render(
+    <HistoryChart
+      timeline
+      showValues
+      buckets={buckets}
+      series={[]}
+      bucketSize="year"
+      type="number"
+      c={light}
+      onLoadEarlier={load}
+    />,
+  );
+  await act(async () =>
+    root.findAllByType('View' as React.ElementType)[0].props.onLayout({ nativeEvent: { layout: { width: 600 } } }),
+  );
+  expect(load).toHaveBeenCalledOnce();
 });

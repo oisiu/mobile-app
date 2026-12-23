@@ -1,29 +1,32 @@
-import { aggregate, aggregationIndex } from './aggregation';
-import { strengthForDates } from './habitStrength';
+import { aggregate, aggregationIndex, branchDates } from './aggregation';
+import { scoreReader } from './habitStrength';
 import type { TimeBucket } from './analytics';
-import { branchActivity, progressWindow } from './habitProgress';
+import { progressWindow } from './habitProgress';
 import { buildTree } from './tree';
-import { Entry, Habit } from './types';
+import { ActivityEntry, Habit } from './types';
 
 export type OverviewPeriod = 'week' | 'month' | 'year';
 
 export function buildInsightsOverview(
   habits: Habit[],
-  entries: Entry[],
+  entries: ActivityEntry[],
   today: string,
   period: OverviewPeriod = 'month',
   anchor = today,
+  range = progressWindow(period, anchor, today),
+  scoreReady = true,
 ) {
-  const { window, dates, dateSet, counts } = progressWindow(period, anchor, today);
+  const { window, dates, dateSet, counts, comparisonDates } = range;
   const roots = buildTree(habits).filter(
     habit => habit.parentId === null && !habit.hideFromOverview && !habit.isHidden,
   );
-  const { branches, overall } = branchActivity(roots, habits, entries, window.end);
-  const lastDay = [{ key: window.end, label: '', dates: new Set([window.end]) }];
+  const overall = new Set<string>();
   let strength = 0;
-  const ranked = branches
-    .map(({ habit, activity }) => {
-      strength += strengthForDates([...activity].sort(), lastDay)[0];
+  const ranked = roots
+    .map(habit => {
+      const activity = branchDates(habits, entries, habit.id);
+      for (const date of comparisonDates) if (activity.has(date)) overall.add(date);
+      if (scoreReady) strength += scoreReader(activity)(window.end);
       const { active, trend } = counts(activity);
       return {
         habit,
@@ -40,12 +43,17 @@ export function buildInsightsOverview(
     current: window.end === today,
     summary: {
       ...counts(overall),
-      consistency: roots.length ? Math.round(strength / roots.length) : 0,
+      consistency: !scoreReady ? null : roots.length ? Math.round(strength / roots.length) : 0,
     },
   };
 }
 
-export function buildRootActivitySeries(selected: Habit[], habits: Habit[], entries: Entry[], buckets: TimeBucket[]) {
+export function buildRootActivitySeries(
+  selected: Habit[],
+  habits: Habit[],
+  entries: ActivityEntry[],
+  buckets: TimeBucket[],
+) {
   const index = aggregationIndex(habits, entries),
     seen = new Set<string>();
   return selected

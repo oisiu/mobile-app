@@ -44,6 +44,11 @@ export function ExportScopePopover({ anchor, data }: Props) {
           );
         })}
       </ScrollView>
+      {exporting && data.transferProgress && (
+        <Text accessibilityLiveRegion="polite" style={{ color: c.muted }}>
+          {data.transferProgress}
+        </Text>
+      )}
       <View style={s.guideActions}>
         <TouchableOpacity
           accessibilityRole="button"

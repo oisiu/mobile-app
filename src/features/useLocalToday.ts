@@ -8,10 +8,11 @@ export function useLocalToday() {
     let timer: ReturnType<typeof setTimeout>;
     const refresh = () => {
       clearTimeout(timer);
+      const now = new Date();
       setToday(todayLocal());
-      const midnight = new Date();
+      const midnight = new Date(now);
       midnight.setHours(24, 0, 0, 0);
-      timer = setTimeout(refresh, Math.max(1, midnight.getTime() - Date.now()));
+      timer = setTimeout(refresh, Math.max(1, midnight.getTime() - now.getTime()));
     };
     refresh();
     const subscription = AppState.addEventListener('change', state => {

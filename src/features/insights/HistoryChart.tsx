@@ -47,30 +47,43 @@ export function HistoryChart({
   showValues = false,
   onLoadEarlier,
 }: Props) {
-  const [width, setWidth] = useState(320);
+  const [measuredWidth, setWidth] = useState<number>();
+  const width = measuredWidth ?? 320;
   const count = buckets.length;
-  const totals = buckets.map((_, index) => series.reduce((sum, item) => sum + item.values[index], 0));
-  const axis = historyAxis(totals, type);
-  const formatTick = (value: number) =>
-    new Intl.NumberFormat(undefined, {
+  const { totals, axis, formatTick, labels } = useMemo(() => {
+    const totals = buckets.map((_, index) => series.reduce((sum, item) => sum + item.values[index], 0));
+    const axis = historyAxis(totals, type);
+    const formatTick = new Intl.NumberFormat(undefined, {
       maximumFractionDigits: Math.min(12, Math.max(0, -Math.floor(Math.log10(axis.step)))),
       notation: axis.max >= 10000 ? 'compact' : 'standard',
-    }).format(value);
-  const formatTotal = (value: number) =>
-    new Intl.NumberFormat(undefined, {
-      maximumSignificantDigits: 4,
-      notation: value >= 10000 ? 'compact' : 'standard',
-    }).format(value);
-  const timelineScroll = useTimelineScroll(buckets, onLoadEarlier);
+    }).format;
+    const standard = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 });
+    const compact = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4, notation: 'compact' });
+    const labels = totals.map(total => {
+      const value = total / axis.divisor;
+      return value > 0 ? (value >= 10000 ? compact : standard).format(value) : '';
+    });
+    return { totals, axis, formatTick, labels };
+  }, [buckets, series, type]);
   const tileWindow = useTimelineTiles();
-  const { left, scrollable, plotStart, plotWidth, right, slot, labelStride, barWidth } = historyLayout({
-    width,
-    bucketSize,
-    timeline,
-    showValues,
-    count,
-    valueLabels: totals.filter(value => value > 0).map(value => formatTotal(value / axis.divisor)),
-    tickLabels: axis.ticks.map(formatTick),
+  const { left, scrollable, plotStart, plotWidth, right, slot, labelStride, barWidth } = useMemo(
+    () =>
+      historyLayout({
+        width,
+        bucketSize,
+        timeline,
+        showValues,
+        count,
+        valueLabels: labels.filter(Boolean),
+        tickLabels: axis.ticks.map(formatTick),
+      }),
+    [width, bucketSize, timeline, showValues, count, labels, axis, formatTick],
+  );
+  const timelineScroll = useTimelineScroll(buckets, onLoadEarlier, {
+    origin: plotStart + slot / 2,
+    step: slot,
+    inset: left,
+    fits: timeline && measuredWidth !== undefined && plotWidth <= width - left,
   });
   const grouped = bucketSize === 'month' || bucketSize === 'quarter';
   const contextLabels = useMemo(
@@ -128,7 +141,7 @@ export function HistoryChart({
             fontWeight="600"
             textAnchor="middle"
           >
-            {formatTotal(totals[index] / axis.divisor)}
+            {labels[index]}
           </SvgText>
         )}
         {showsLabel(index) && (

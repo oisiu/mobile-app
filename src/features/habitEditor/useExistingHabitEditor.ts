@@ -160,7 +160,7 @@ export function useExistingHabitEditor({ root, habits, entries, repo, refresh, s
         return Alert.alert(t('invalidEmoji'));
       let conversion: HabitTypeChange | undefined;
       if (type !== root.type) {
-        conversion = await confirmTypeChange({ root, habits, entries, type, name, historyDraft, hasHistory });
+        conversion = await confirmTypeChange({ root, habits, entries, repo, type, name, historyDraft, hasHistory });
         if (!conversion) return;
       }
       await mutation.run(

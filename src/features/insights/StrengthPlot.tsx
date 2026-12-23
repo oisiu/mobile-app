@@ -16,14 +16,21 @@ const GRID_VALUES = [100, 80, 60, 40, 20, 0];
 // Labels are centered on their bucket, so each tile also draws labels just outside its edges.
 const LABEL_MARGIN = 80;
 export const timelineSlot = (bucketSize: BucketSize) => (bucketSize === 'day' ? 32 : bucketSize === 'week' ? 60 : 52);
+export function strengthGeometry(plotWidth: number, count: number, bucketSize: BucketSize, timeline: boolean) {
+  const origin = timeline && bucketSize !== 'day' ? 8 : AXIS_WIDTH;
+  const span = Math.max(1, plotWidth - 14 - origin);
+  return { origin, span, step: span / Math.max(1, count - 1) };
+}
 const y = (value: number) => 160 - value * 1.4;
 
+const percentFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
+const signedPercentFormat = new Intl.NumberFormat(undefined, {
+  style: 'percent',
+  maximumFractionDigits: 0,
+  signDisplay: 'always',
+});
 export const percent = (value: number, signed = false) =>
-  new Intl.NumberFormat(undefined, {
-    style: 'percent',
-    maximumFractionDigits: 0,
-    signDisplay: signed ? 'always' : 'auto',
-  }).format(value / 100);
+  (signed ? signedPercentFormat : percentFormat).format(value / 100);
 
 export function StrengthAxis({ c }: { c: typeof light }) {
   return (
@@ -72,10 +79,8 @@ export function createStrengthPlot({
   onSelect,
 }: PlotOptions) {
   const count = buckets.length;
-  const left = timeline && bucketSize !== 'day' ? 8 : AXIS_WIDTH;
+  const { origin: left, span, step } = strengthGeometry(plotWidth, count, bucketSize, timeline);
   const right = plotWidth - 14;
-  const span = Math.max(1, right - left);
-  const step = span / Math.max(1, count - 1);
   const x = (index: number) => left + step * index;
   const stride = timeline
     ? 1

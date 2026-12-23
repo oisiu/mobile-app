@@ -12,6 +12,9 @@ const mock = vi.hoisted(() => ({
   copy: vi.fn(),
   pick: vi.fn(),
   read: vi.fn(),
+  bytes: vi.fn(),
+  close: vi.fn(),
+  writeBytes: vi.fn(),
   write: vi.fn(),
   remove: vi.fn(),
   share: vi.fn(),
@@ -39,6 +42,15 @@ vi.mock('react-native-safe-area-context', () => ({
 }));
 vi.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
 vi.mock('../src/features/AppProvider', () => ({ useApp: () => mock.app }));
+vi.mock('expo-file-system', () => ({
+  FileMode: { ReadOnly: 1, WriteOnly: 2 },
+  File: class {
+    create() {}
+    open() {
+      return { readBytes: mock.bytes, close: mock.close, writeBytes: mock.writeBytes };
+    }
+  },
+}));
 vi.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///cache/',
   readAsStringAsync: mock.read,
@@ -65,6 +77,8 @@ const data = {
 let renderer: ReactTestRenderer;
 let repo: {
   export: ReturnType<typeof vi.fn>;
+  stageBackup: ReturnType<typeof vi.fn>;
+  exportBackup: ReturnType<typeof vi.fn>;
   import: ReturnType<typeof vi.fn>;
   deleteAllData: ReturnType<typeof vi.fn>;
 };
@@ -96,6 +110,8 @@ beforeEach(() => {
   mock.bottom = 34;
   repo = {
     export: vi.fn().mockResolvedValue(data),
+    stageBackup: vi.fn().mockRejectedValue(new Error('Cannot read backup')),
+    exportBackup: vi.fn(),
     import: vi.fn().mockResolvedValue(undefined),
     deleteAllData: vi.fn().mockResolvedValue(undefined),
   };

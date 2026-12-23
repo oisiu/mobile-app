@@ -4,7 +4,7 @@ import { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { aggregate } from '../../src/domain/aggregation';
 import InsightDetailScreen from '../../src/features/insights/InsightDetailScreen';
-import { habitStrength } from '../../src/domain/habitStrength';
+import { createStrengthReader } from '../../src/domain/habitStrength';
 import { t } from '../../src/i18n';
 
 const openCalendar = async () => {
@@ -38,7 +38,7 @@ describe('Calendar dialog interactions', () => {
     const modal = await openCalendar(),
       cell = day(modal),
       close = button(modal, t('close'));
-    const scoreCalls = vi.mocked(habitStrength).mock.calls.length,
+    const scoreCalls = vi.mocked(createStrengthReader).mock.calls.length,
       activityCalls = vi.mocked(aggregate).mock.calls.length;
     await act(async () => {
       cell.props.onPress();
@@ -52,7 +52,7 @@ describe('Calendar dialog interactions', () => {
     expect(
       renderer.root.findAll(node => node.type === ('Modal' as React.ElementType) && node.props.visible),
     ).toHaveLength(1);
-    expect(vi.mocked(habitStrength).mock.calls.length).toBe(scoreCalls);
+    expect(vi.mocked(createStrengthReader).mock.calls.length).toBe(scoreCalls);
     expect(vi.mocked(aggregate).mock.calls.length).toBe(activityCalls);
     await act(async () => finish());
     expect(day(modal).props.disabled).toBe(false);
@@ -74,11 +74,11 @@ describe('Calendar dialog interactions', () => {
       state.app.habits = [{ ...habit, type }];
       state.app.changeEntry = vi.fn().mockRejectedValue(new Error('disk full'));
       const modal = await openCalendar(),
-        scoreCalls = vi.mocked(habitStrength).mock.calls.length;
+        scoreCalls = vi.mocked(createStrengthReader).mock.calls.length;
       await press(day(modal));
       const input = renderer.root.findByType('TextInput' as React.ElementType);
       await act(async () => input.props.onChangeText('2'));
-      expect(vi.mocked(habitStrength).mock.calls.length).toBe(scoreCalls);
+      expect(vi.mocked(createStrengthReader).mock.calls.length).toBe(scoreCalls);
       const save = renderer.root.findAll(
         node =>
           node.type === ('TouchableOpacity' as React.ElementType) &&

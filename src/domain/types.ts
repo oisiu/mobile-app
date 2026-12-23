@@ -16,12 +16,14 @@ export interface Habit {
   createdAt: string;
   updatedAt: string;
 }
-export interface Entry {
-  id: string;
+export interface ActivityEntry {
   habitId: string;
   value: number;
-  occurredAt: string;
   localDate: string;
+}
+export interface Entry extends ActivityEntry {
+  id: string;
+  occurredAt: string;
   timezone: string;
   createdAt: string;
   updatedAt: string;

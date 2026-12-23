@@ -1,14 +1,14 @@
 import { aggregate, aggregationIndex } from './aggregation';
 import { HabitColor, inheritedHabitColor } from './habitAppearance';
 import { calendarFillOpacity } from './calendarThreshold';
-import { Entry, Habit } from './types';
+import { ActivityEntry, Habit } from './types';
 
 export type CalendarFill = { color: HabitColor | null; opacity: number };
 
 export function calendarActivity(
   selected: Habit[],
   habits: Habit[],
-  entries: Entry[],
+  entries: ActivityEntry[],
   dates: string[],
   originalHabits = habits,
   originalEntries = entries,

@@ -12,6 +12,7 @@ vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove: vi.fn() }) },
   Keyboard: { addListener: () => ({ remove: vi.fn() }) },
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 1, fontScale: 1 }),
   View: 'View',

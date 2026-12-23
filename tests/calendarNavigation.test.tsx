@@ -58,7 +58,7 @@ it.each(['layout', 'content'] as const)(
 );
 
 it.each([18, 44])('centers a selected historical week with %s point cells', async cellSize => {
-  const selected = '2025-06-18';
+  const selected = '2020-06-18';
   await setup(cellSize, selected);
   const width = contentWidth(cellSize),
     week = Math.floor(navigation.dates.indexOf(selected) / 7);
@@ -86,7 +86,7 @@ it('ignores scrolling and month actions until both measurements are ready', asyn
 
 it('keeps short content at zero without negative offsets', async () => {
   await setup();
-  navigation.onLayout(2000);
+  navigation.onLayout(contentWidth() + 1);
   navigation.onContentSizeChange(contentWidth());
   expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: false });
 });
@@ -136,7 +136,7 @@ it('loads older history for month navigation and waits before positioning its ta
   expect(navigation.weeks).toBe(extended);
   expect(scrollToOffset).not.toHaveBeenCalled();
   navigation.onContentSizeChange(contentWidth());
-  const target = navigation.dates.findIndex(date => date >= '2026-03-01');
+  const target = navigation.dates.findIndex(date => date >= '2024-08-01');
   expect(scrollToOffset).toHaveBeenLastCalledWith({ offset: Math.floor(target / 7) * 21, animated: false });
   navigation.onContentSizeChange(contentWidth());
   expect(scrollToOffset).toHaveBeenCalledOnce();

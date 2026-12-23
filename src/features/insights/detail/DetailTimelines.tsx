@@ -1,7 +1,9 @@
+import { useApp } from '@/features/AppProvider';
+import { useHistoryRange } from '@/features/useHistoryRange';
 import type { BucketSize } from '@/domain/analytics';
-import { buildTimelineBuckets } from '@/domain/chartTimeline';
-import { buildHistorySeries } from '@/domain/history';
-import type { Entry, Habit } from '@/domain/types';
+import { createTimelineReader } from '@/domain/chartTimeline';
+import { createHistoryReader } from '@/domain/history';
+import type { ActivityEntry, Habit } from '@/domain/types';
 import type { PopoverAnchor } from '@/features/AnchoredPopover';
 import { t } from '@/i18n';
 import { habitAccent } from '@/theme/habitColors';
@@ -18,7 +20,7 @@ import type { Palette } from '../detailStyles';
 type Props = {
   root: Habit;
   habits: Habit[];
-  entries: Entry[];
+  entries: ActivityEntry[];
   today: string;
   ready: boolean;
   ids: Set<string>;
@@ -30,7 +32,8 @@ type Props = {
 function useTimeline(id: string, today: string, initialScale: BucketSize) {
   const [scale, setScale] = useState(initialScale);
   const [count, setCount] = useState(() => initialTimelineCount(initialScale));
-  const buckets = useMemo(() => buildTimelineBuckets(scale, today, count), [scale, today, count]);
+  const read = useMemo(() => createTimelineReader(scale, today), [scale, today]);
+  const buckets = useMemo(() => read(count), [read, count]);
   useEffect(() => {
     setScale(initialScale);
     setCount(initialTimelineCount(initialScale));
@@ -104,17 +107,29 @@ export function ConsistencyCard({
 }
 
 export function HistoryCard({ root, habits, entries, today, ready, ids, candidates, onFilter, c }: Props) {
-  const { scale, buckets, chooseScale, loadEarlier } = useTimeline(root.id, today, 'month');
-  const historyData = useMemo(() => {
-    if (!ready) return [];
+  const { scale, buckets: requested, chooseScale, loadEarlier } = useTimeline(root.id, today, 'month');
+  const { gaps } = useApp();
+  useHistoryRange(requested[0].key, today, ready);
+  // Keep the existing chart mounted while an earlier extension is fetched.
+  const boundary = gaps?.at(-1)?.to;
+  const buckets = useMemo(
+    () => (boundary ? requested.filter(bucket => bucket.key > boundary) : requested),
+    [requested, boundary],
+  );
+  const loaded = buckets.length >= initialTimelineCount(scale);
+  const read = useMemo(() => {
+    if (!ready || !loaded) return null;
     const selected = [...(ids.size ? ids : new Set([root.id]))].map(
       id => candidates.find(habit => habit.id === id) ?? root,
     );
-    return buildHistorySeries(selected, habits, entries, buckets);
-  }, [root, ready, ids, candidates, habits, entries, buckets]);
+    return createHistoryReader(selected, habits, entries);
+  }, [root, ready, loaded, ids, candidates, habits, entries]);
+  const series = useMemo(
+    () => read?.(buckets).map(item => ({ ...item, color: habitAccent(item.habit, habits, c.accent) })) ?? [],
+    [read, buckets, habits, c.accent],
+  );
 
-  if (!ready) return <DeferredCardSkeleton c={c} chart="history" />;
-  const series = historyData.map(item => ({ ...item, color: habitAccent(item.habit, habits, c.accent) }));
+  if (!ready || !loaded) return <DeferredCardSkeleton c={c} chart="history" />;
   return (
     <ChartCard
       chart="history"

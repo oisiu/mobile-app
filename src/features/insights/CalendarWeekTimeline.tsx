@@ -1,22 +1,22 @@
-import { calendarActivity, type CalendarFill } from '@/domain/calendarActivity';
-import { Entry, Habit } from '@/domain/types';
-import { useApp } from '@/features/AppProvider';
+import type { CalendarFill } from '@/domain/calendarActivity';
+import { ActivityEntry, Habit } from '@/domain/types';
 import { CalendarDayBackground } from '@/features/CalendarDayBackground';
 import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
 import { habitAccentPalette } from '@/theme/habitColors';
 import { useRevealAnimation } from '@/features/useRevealAnimation';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { ActivityIndicator, Animated, FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { calendarMonthLabel } from './calendarLabels';
 import { s, type Palette } from './detailStyles';
+import { useCalendarActivity } from './useCalendarActivity';
 import { useCalendarNavigation } from './useCalendarNavigation';
 
 type CalendarTimelineProps = {
   habit: Habit;
   selected?: Habit[];
   habits: Habit[];
-  entries: Entry[];
+  entries: ActivityEntry[];
   today: string;
   color: string;
   c: Palette;
@@ -28,6 +28,11 @@ type CalendarTimelineProps = {
   initialDate?: string;
   loading?: boolean;
 };
+
+const gap = 3;
+function WeekSeparator() {
+  return <View style={{ width: gap }} />;
+}
 
 export function CalendarTimeline({
   habit,
@@ -45,26 +50,12 @@ export function CalendarTimeline({
   initialDate,
   loading = false,
 }: CalendarTimelineProps) {
-  const { habits: originalHabits, entries: originalEntries } = useApp();
-  const gap = 3,
-    step = cellSize + gap;
+  const step = cellSize + gap;
   const navigation = useCalendarNavigation(today, cellSize, initialDate);
-  const { dates, weeks, monthEnd } = navigation;
-  const names = (selected ?? [habit]).map(item => item.name).join(', ');
-  const activity = useMemo(
-    () =>
-      loading
-        ? new Map<string, CalendarFill[]>()
-        : calendarActivity(selected ?? [habit], habits, entries, dates, originalHabits, originalEntries),
-    [loading, selected, habit, habits, entries, dates, originalHabits, originalEntries],
-  );
-  const fillOpacity = useRevealAnimation({
-    waiting: loading,
-    initial: loading ? 0 : 1,
-    resetWhileWaiting: true,
-    timing: { duration: 400, useNativeDriver: true },
-  });
-
+  const { weeks, monthEnd } = navigation;
+  const selection = useMemo(() => selected ?? [habit], [selected, habit]);
+  const names = selection.map(item => item.name).join(', ');
+  const activity = useCalendarActivity(weeks, initialDate ?? today, loading, selection, habits, entries);
   return (
     <View style={{ flexDirection: 'row' }}>
       {cellSize > 18 && (
@@ -82,8 +73,10 @@ export function CalendarTimeline({
         data={weeks}
         keyExtractor={week => week[0]}
         initialNumToRender={cellSize > 18 ? 10 : 24}
-        maxToRenderPerBatch={12}
-        windowSize={5}
+        maxToRenderPerBatch={24}
+        updateCellsBatchingPeriod={16}
+        windowSize={9}
+        onViewableItemsChanged={activity.onViewableItemsChanged}
         initialScrollIndex={navigation.initialWeek}
         getItemLayout={(_, index) => ({ length: step, offset: index * step, index })}
         // Native clipping can leave weeks detached after history is prepended.
@@ -91,7 +84,7 @@ export function CalendarTimeline({
         showsHorizontalScrollIndicator={false}
         removeClippedSubviews={false}
         style={s.chartBody}
-        ItemSeparatorComponent={() => <View style={{ width: gap }} />}
+        ItemSeparatorComponent={WeekSeparator}
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         onLayout={event => navigation.onLayout(event.nativeEvent.layout.width)}
         onContentSizeChange={navigation.onContentSizeChange}
@@ -110,55 +103,131 @@ export function CalendarTimeline({
           if (event.nativeEvent.actionName === 'increment') navigation.moveMonth(1);
           else if (event.nativeEvent.actionName === 'decrement') navigation.moveMonth(-1);
         }}
-        renderItem={({ item: week, index }) => {
-          const monthDate = week.find(date => date.endsWith('-01') && date <= monthEnd);
-          return (
-            <View style={{ width: cellSize }}>
-              <View style={{ height: 18 }}>
-                {monthDate && (
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    style={{
-                      position: 'absolute',
-                      width: Math.min(84, (weeks.length - index) * step - gap),
-                      color: c.muted,
-                      fontSize: 9,
-                      fontWeight: '700',
-                    }}
-                  >
-                    {calendarMonthLabel(monthDate, today)}
-                  </Text>
-                )}
-              </View>
-              <View style={{ gap }}>
-                {week.map(date => (
-                  <CalendarDay
-                    key={date}
-                    date={date}
-                    fills={date > today ? [] : (activity.get(date) ?? [])}
-                    names={names}
-                    habit={habit}
-                    today={today}
-                    color={color}
-                    c={c}
-                    cellSize={cellSize}
-                    initialDate={initialDate}
-                    fillOpacity={fillOpacity}
-                    loading={loading}
-                    saving={saving}
-                    savingDate={savingDate}
-                    onOpenDate={onOpenDate}
-                    onSelectDate={onSelectDate}
-                  />
-                ))}
-              </View>
-            </View>
-          );
-        }}
+        renderItem={({ item: week, index }) => (
+          <CalendarWeek
+            week={week}
+            monthEnd={monthEnd}
+            labelWidth={Math.min(84, (weeks.length - index) * step - gap)}
+            activity={activity.data?.get(week[0])}
+            nearby={week[0] >= activity.range.first && week[0] <= activity.range.last}
+            names={names}
+            habit={habit}
+            today={today}
+            color={color}
+            c={c}
+            cellSize={cellSize}
+            initialDate={initialDate}
+            saving={saving}
+            savingDate={savingDate}
+            onOpenDate={onOpenDate}
+            onSelectDate={onSelectDate}
+          />
+        )}
       />
     </View>
   );
+}
+
+type WeekProps = Omit<CalendarDayProps, 'date' | 'fills' | 'fillOpacity' | 'loading'> & {
+  week: string[];
+  monthEnd: string;
+  labelWidth: number;
+  nearby: boolean;
+  activity?: Map<string, CalendarFill[]>;
+};
+const CalendarWeek = memo(function CalendarWeek({ monthEnd, labelWidth, nearby, ...days }: WeekProps) {
+  const { week, today, c, cellSize } = days;
+  const monthDate = week.find(date => date.endsWith('-01') && date <= monthEnd);
+  return (
+    <View style={{ width: cellSize }}>
+      <View style={{ height: 18 }}>
+        {monthDate && (
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{
+              position: 'absolute',
+              width: labelWidth,
+              color: c.muted,
+              fontSize: 9,
+              fontWeight: '700',
+            }}
+          >
+            {calendarMonthLabel(monthDate, today)}
+          </Text>
+        )}
+      </View>
+      <View style={{ gap }}>
+        {nearby ? (
+          <WeekDays {...days} />
+        ) : (
+          week.map(date => (
+            <Text
+              key={date}
+              accessible={false}
+              style={{
+                width: cellSize,
+                height: cellSize,
+                lineHeight: cellSize,
+                borderRadius: 3,
+                overflow: 'hidden',
+                textAlign: 'center',
+                fontWeight: '700',
+                fontSize: cellSize > 18 ? 14 : 7.5,
+                color: c.muted,
+                backgroundColor: c.soft,
+              }}
+            >
+              {Number(date.slice(-2))}
+            </Text>
+          ))
+        )}
+      </View>
+    </View>
+  );
+});
+
+function WeekDays({
+  week,
+  activity,
+  names,
+  habit,
+  today,
+  color,
+  c,
+  cellSize,
+  initialDate,
+  saving,
+  savingDate,
+  onOpenDate,
+  onSelectDate,
+}: Omit<WeekProps, 'monthEnd' | 'labelWidth' | 'nearby'>) {
+  const fillOpacity = useRevealAnimation({
+    waiting: !activity || !week.some(date => activity.has(date)),
+    initial: activity ? 1 : 0,
+    resetWhileWaiting: true,
+    timing: { duration: 400, useNativeDriver: true },
+  });
+  return week.map(date => (
+    <CalendarDay
+      key={date}
+      date={date}
+      fills={date > today ? [] : (activity?.get(date) ?? [])}
+      names={names}
+      habit={habit}
+      today={today}
+      color={color}
+      c={c}
+      cellSize={cellSize}
+      initialDate={initialDate}
+      fillOpacity={fillOpacity}
+      loading={!activity}
+      saving={saving}
+      savingDate={savingDate}
+      onOpenDate={onOpenDate}
+      onSelectDate={onSelectDate}
+    />
+  ));
 }
 
 type CalendarDayProps = Pick<

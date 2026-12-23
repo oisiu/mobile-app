@@ -1,19 +1,15 @@
 import { aggregationIndex } from '@/domain/aggregation';
-import {
-  durationInputToSeconds,
-  isCompleteDecimalInput,
-  sanitizeDecimalInput,
-  type DurationUnit,
-} from '@/domain/entries';
-import type { Entry, Habit } from '@/domain/types';
+import { sanitizeDecimalInput, type DurationUnit } from '@/domain/entries';
+import { calendarDraft, calendarInputValue, changeCalendarUnit, type CalendarDraft } from '../insights/calendarEntry';
+import type { ActivityEntry, Habit } from '@/domain/types';
 import type { PopoverAnchor } from '@/features/AnchoredPopover';
 import { useRetryableEntryWrite } from '@/features/useRetryableEntryWrite';
 import { t } from '@/i18n';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert } from 'react-native';
 
-type ValueEditor = { habit: Habit; value: string; unit: DurationUnit };
-export function useCalendarDayEditor(habits: Habit[], entries: Entry[]) {
+type ValueEditor = CalendarDraft & { habit: Habit };
+export function useCalendarDayEditor(habits: Habit[], entries: ActivityEntry[]) {
   const write = useRetryableEntryWrite();
   const [popoverAnchor, setPopoverAnchor] = useState<PopoverAnchor | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -22,35 +18,20 @@ export function useCalendarDayEditor(habits: Habit[], entries: Entry[]) {
   const { saving, needsRefresh: refreshOnly } = write;
   const locked = saving || refreshOnly;
   const entryIndex = useMemo(() => aggregationIndex(habits, entries), [habits, entries]);
-  const directTargets = useMemo(
-    () =>
-      new Map(
-        habits.map(habit => [
-          habit.id,
-          habits.find(item => item.parentId === habit.id && item.isGeneral)?.id ?? habit.id,
-        ]),
-      ),
-    [habits],
-  );
-  const targetId = (habit: Habit) => directTargets.get(habit.id) ?? habit.id;
+  const targetId = (habit: Habit) => entryIndex.directId(habit.id);
   const valueOn = (habit: Habit, date: string) => entryIndex.value(targetId(habit), date);
   const clearCommitted = write.reset;
 
-  const selectDate = (date: string, anchor: PopoverAnchor | null) => {
+  const selectDate = useCallback((date: string, anchor: PopoverAnchor | null) => {
     setPopoverAnchor(anchor);
     setExpanded(new Set());
     setEditor(null);
     setSelectedDate(date);
-  };
+  }, []);
   const openEditor = (habit: Habit) => {
     if (!selectedDate || write.isBusy() || write.pending()) return;
-    const current = valueOn(habit, selectedDate);
-    const unit: DurationUnit =
-      habit.type === 'duration' && current >= 3600 && current % 3600 === 0 ? 'hours' : 'minutes';
-    const value = entryIndex.has(targetId(habit), selectedDate)
-      ? String(habit.type === 'duration' ? current / (unit === 'hours' ? 3600 : 60) : current)
-      : '';
-    setEditor({ habit, unit, value });
+    const current = entryIndex.has(targetId(habit), selectedDate) ? valueOn(habit, selectedDate) : null;
+    setEditor({ habit, ...calendarDraft(habit, selectedDate, current) });
   };
   const toggleExpanded = (id: string) => {
     if (write.isBusy() || write.pending()) return;
@@ -82,22 +63,14 @@ export function useCalendarDayEditor(habits: Habit[], entries: Entry[]) {
     if (!editor) return;
     const pending = write.pending();
     if (pending) return persist(pending.value);
-    if (!isCompleteDecimalInput(editor.value)) return Alert.alert(t('invalidNumber'));
-    const input = Number(editor.value);
-    const value = editor.habit.type === 'duration' ? durationInputToSeconds(input, editor.unit) : input;
-    if (!Number.isFinite(value) || value < 0 || (editor.habit.type === 'duration' && !Number.isInteger(value))) {
-      return Alert.alert(t('invalidNumber'));
-    }
+    const value = calendarInputValue(editor.habit, editor);
+    if (value === null) return Alert.alert(t('invalidNumber'));
     await persist(value);
   };
   const changeUnit = (unit: DurationUnit) =>
-    setEditor(current => {
-      if (write.pending() || !current || current.unit === unit) return current;
-      const value = isCompleteDecimalInput(current.value)
-        ? String(Number(current.value) * (unit === 'hours' ? 1 / 60 : 60))
-        : current.value;
-      return { ...current, unit, value };
-    });
+    setEditor(current =>
+      write.pending() || !current ? current : { ...current, ...changeCalendarUnit(current, unit) },
+    );
   const changeValue = (value: string) => {
     if (!write.pending()) setEditor(current => current && { ...current, value: sanitizeDecimalInput(value) });
   };

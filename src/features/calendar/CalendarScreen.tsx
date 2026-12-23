@@ -1,10 +1,14 @@
-import { todayLocal } from '@/domain/entries';
+import { addMonths, addDays } from '@/utils/dates';
+import { HistoryNotice } from '@/features/HistoryNotice';
+import { useHistoryRange } from '@/features/useHistoryRange';
+import type { DateRange } from '@/features/provider/historyLoader';
+import { useLocalToday } from '@/features/useLocalToday';
 import { visibleHabitSnapshot } from '@/domain/habitVisibility';
 import { useApp } from '@/features/AppProvider';
 import { t } from '@/i18n';
 import { Text } from '@/theme/Typography';
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, TouchableOpacity, View } from 'react-native';
 import { CalendarDaySheet } from './CalendarDaySheet';
 import { CalendarMonthGrid } from './CalendarMonthGrid';
@@ -19,8 +23,16 @@ const weekLabels = Array.from({ length: 7 }, (_, i) =>
 export default function CalendarScreen() {
   const { habits: allHabits, entries: allEntries, palette: c } = useApp();
   const { habits, entries } = useMemo(() => visibleHabitSnapshot(allHabits, allEntries), [allHabits, allEntries]);
-  const today = todayLocal(),
+  const today = useLocalToday(),
     [width, setWidth] = useState(0);
+  const [visible, setVisible] = useState<DateRange>();
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: { item: { month: string } }[] }) => {
+    if (!viewableItems.length) return;
+    const from = viewableItems[viewableItems.length - 1].item.month + '-01',
+      to = addDays(addMonths(viewableItems[0].item.month, 1) + '-01', -1);
+    setVisible(old => (old?.from === from && old.to === to ? old : { from, to }));
+  }, []);
+  useHistoryRange(visible?.from ?? today, visible?.to ?? today);
   const state = useCalendarDayEditor(habits, entries);
   const history = useCalendarMonths(today, width);
   const data = useCalendarData(habits, entries, allHabits, c.accent, state.expanded, state.selectedDate);
@@ -46,20 +58,23 @@ export default function CalendarScreen() {
           ))}
         </View>
       </View>
+      <HistoryNotice />
       {width > 0 && (
         <FlatList
+          onViewableItemsChanged={onViewableItemsChanged}
           ref={history.list}
           inverted
           data={history.months}
-          keyExtractor={month => month}
+          keyExtractor={item => item.month}
           contentContainerStyle={s.monthList}
           showsVerticalScrollIndicator={false}
           initialNumToRender={3}
           maxToRenderPerBatch={3}
-          windowSize={5}
+          windowSize={9}
+          updateCellsBatchingPeriod={16}
           getItemLayout={(_, index) => history.layouts[index]}
           onEndReached={history.loadEarlier}
-          onEndReachedThreshold={1}
+          onEndReachedThreshold={3}
           onScroll={event => history.onScroll(event.nativeEvent.contentOffset.y)}
           scrollEventThrottle={32}
           accessibilityHint={t('swipeCalendarVertical')}
@@ -68,12 +83,13 @@ export default function CalendarScreen() {
             { name: 'decrement', label: t('previousMonth') },
           ]}
           onAccessibilityAction={event => history.moveMonth(event.nativeEvent.actionName === 'increment' ? 1 : -1)}
-          renderItem={({ item: month }) => (
+          renderItem={({ item }) => (
             <CalendarMonthGrid
-              month={month}
+              month={item.month}
+              days={item.days}
               today={today}
               dayHeight={history.dayHeight}
-              categoriesByDay={data.categoriesByDay}
+              categoriesForDay={data.categoriesForDay}
               onSelectDate={state.selectDate}
               c={c}
             />

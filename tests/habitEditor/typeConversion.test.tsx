@@ -217,3 +217,18 @@ it('changes an empty category without asking for an unused historical value', as
   });
   expect(mocks.editTree.mock.calls[0][5].expectedEntries).toEqual([]);
 });
+
+it('rejects a conversion if the full branch differs from the displayed activity before confirmation', async () => {
+  mocks.id = 'Root';
+  mocks.habits = [category('Root', 'number')];
+  mocks.entries = [historicalRecord('old', 0)];
+  mocks.branchEntries.mockResolvedValueOnce([historicalRecord('old', 1)]);
+  await act(async () => {
+    mount(<HabitEditor />);
+  });
+  await act(async () => button(t('boolean')).props.onPress());
+  await act(async () => button(t('save')).props.onPress());
+  expect(mocks.branchEntries).toHaveBeenCalledWith('Root');
+  expect(mocks.alert).toHaveBeenCalledWith(t('couldNotSave'), t('typeChangeStaleHelp'));
+  expect(mocks.editTree).not.toHaveBeenCalled();
+});

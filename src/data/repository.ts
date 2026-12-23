@@ -5,7 +5,8 @@ import { assertHabitAppearance } from '@/domain/habitAppearance';
 import { assertHabitName } from '@/domain/habitName';
 import type { HabitTypeChange } from '@/domain/habitTypeChange';
 import { assertRootOnlyVisibility } from '@/domain/habitVisibility';
-import { planImport, validateImport } from '@/domain/import';
+import { exportBackup, stageBackup } from './backup';
+import { validateImport } from '@/domain/import';
 import { archivedBranchIds, descendants } from '@/domain/tree';
 import type { TreeAttachment } from '@/domain/treeAttachments';
 import { CreateHabitInput, Entry, EntryInput, ExportData, Habit } from '@/domain/types';
@@ -17,6 +18,9 @@ import {
   ensureGeneralChild,
   insertHabit,
   loadEntries,
+  loadActivity,
+  loadBranchEntries,
+  loadEntryHabits,
   loadHabits,
   normalizeSiblingOrder,
 } from './habitRows';
@@ -62,8 +66,24 @@ export class HabitRepository {
     return loadHabits(this.db);
   }
 
+  activity(from?: string, to?: string) {
+    return loadActivity(this.db, from, to);
+  }
+
+  branchEntries(rootId: string) {
+    return loadBranchEntries(this.db, rootId);
+  }
+
   entries(from?: string, to?: string) {
     return loadEntries(this.db, from, to);
+  }
+
+  async lastEntryThrough(date: string) {
+    const row = await this.db.getFirstAsync<{ local_date: string }>(
+      'SELECT local_date FROM entries WHERE local_date <= ? ORDER BY local_date DESC LIMIT 1',
+      [date],
+    );
+    return row?.local_date ?? null;
   }
 
   async deleteAllData() {
@@ -127,7 +147,7 @@ export class HabitRepository {
   }
 
   async saveEntry(input: EntryInput) {
-    const all = await this.habits();
+    const all = await loadEntryHabits(this.db, input.habitId);
     const habit = all.find(item => item.id === input.habitId);
     if (!habit) throw new Error('Habit not found');
     if (archivedBranchIds(all).has(habit.id)) throw new Error('Archived habits cannot receive entries');
@@ -155,7 +175,9 @@ export class HabitRepository {
       const habits = await this.habits();
       const root = habits.find(habit => habit.id === habitId);
       if (!root) throw new Error('BRANCH_DAY_CHANGED');
-      const changes = planBranchEdit(habits, await this.entries(), root, date, expected, edits, destination);
+      const records = await this.entries(date, date);
+      if (destination !== date) records.push(...(await this.entries(destination, destination)));
+      const changes = planBranchEdit(habits, records, root, date, expected, edits, destination);
       const now = timestamp();
       for (const { entry, value } of changes) {
         if (value === null) {
@@ -173,9 +195,10 @@ export class HabitRepository {
   }
 
   async clearEntry(habitId: string, date: string) {
-    const all = await this.habits();
-    const target = all.find(habit => habit.parentId === habitId && habit.isGeneral)?.id ?? habitId;
-    await this.db.runAsync('DELETE FROM entries WHERE habit_id=? AND local_date=?', [target, date]);
+    await this.db.runAsync(
+      'DELETE FROM entries WHERE habit_id = COALESCE((SELECT id FROM habits WHERE parent_id = ? AND is_general = 1), ?) AND local_date = ?',
+      [habitId, habitId, date],
+    );
   }
 
   move(id: string, parentId: string | null, index: number) {
@@ -231,51 +254,25 @@ export class HabitRepository {
     };
   }
 
+  exportBackup(
+    scope: string[] | null,
+    kind: 'json' | 'csv',
+    write: (text: string) => Promise<void>,
+    progress: (count: number) => void,
+  ) {
+    return exportBackup(this.db, scope, kind, write, progress);
+  }
+
+  stageBackup(chunks: AsyncIterable<string>, progress: (count: number) => void) {
+    return stageBackup(this.db, chunks, progress);
+  }
+
   async import(raw: unknown) {
-    const incoming = validateImport(raw);
-    await this.db.withTransactionAsync(async () => {
-      const existing = await this.export();
-      const merged = planImport(existing, incoming);
-      await this.insertNewHabits(existing.habits, merged.habits);
-      await this.mergeEntries(existing.entries, merged.entries);
-    });
+    const staged = await stageBackup(this.db, validateImport(raw), () => {});
+    await staged.commit();
   }
 
   private async branchIds(id: string) {
     return [id, ...descendants(await this.habits(), id).map(habit => habit.id)];
-  }
-
-  private async insertNewHabits(existing: Habit[], merged: Habit[]) {
-    const known = new Set(existing.map(habit => habit.id));
-    const pending = merged.filter(habit => !known.has(habit.id));
-    // Parents must precede children even when the file array is unordered.
-    while (pending.length) {
-      const index = pending.findIndex(habit => !habit.parentId || known.has(habit.parentId));
-      const [habit] = pending.splice(index, 1);
-      await insertHabit(this.db, habit);
-      known.add(habit.id);
-    }
-  }
-
-  private async mergeEntries(existing: Entry[], merged: Entry[]) {
-    const previous = new Map(existing.map(entry => [entry.id, entry]));
-    for (const entry of merged) {
-      const saved = previous.get(entry.id);
-      if (!saved) {
-        await this.db.runAsync('INSERT INTO entries VALUES(?,?,?,?,?,?,?,?)', [
-          entry.id,
-          entry.habitId,
-          entry.value,
-          entry.occurredAt,
-          entry.localDate,
-          entry.timezone,
-          entry.createdAt,
-          entry.updatedAt,
-        ]);
-      } else if (saved.habitId !== entry.habitId) {
-        // A leaf that gained children hands its records to General.
-        await this.db.runAsync('UPDATE entries SET habit_id=? WHERE id=?', [entry.habitId, entry.id]);
-      }
-    }
   }
 }

@@ -36,7 +36,7 @@ export function useHomeOrdering(items: HomeHabitItem[]) {
           .sort((a, b) => a.sortOrder - b.sortOrder);
         const targetIndex = siblings.findIndex(item => item.id === target.id) + (index > source.index ? 1 : 0);
         await repo.move(id, parentId, targetIndex);
-        await refresh();
+        await refresh('habits');
       } catch (error) {
         Alert.alert(entryErrorTitle(error), error instanceof Error ? error.message : String(error));
       } finally {

@@ -1,4 +1,5 @@
 import { type HabitTypeChange, validHistoryValue } from '@/domain/habitTypeChange';
+import { entryIndex } from '@/domain/entryIndex';
 import { descendants } from '@/domain/tree';
 import type { HabitType } from '@/domain/types';
 import { type CalendarDraft, calendarInputValue } from '@/features/insights/calendarEntry';
@@ -7,6 +8,7 @@ import { Alert } from 'react-native';
 import type { ExistingEditorProps } from './editorTypes';
 
 type Options = Pick<ExistingEditorProps, 'root' | 'habits' | 'entries'> & {
+  repo: NonNullable<ExistingEditorProps['repo']>;
   type: HabitType;
   name: string;
   historyDraft: CalendarDraft;
@@ -16,6 +18,7 @@ export async function confirmTypeChange({
   root,
   habits,
   entries,
+  repo,
   type,
   name,
   historyDraft,
@@ -29,11 +32,22 @@ export async function confirmTypeChange({
   }
   const branch = [root, ...descendants(habits, root.id)],
     ids = new Set(branch.map(h => h.id));
+  // Capture full metadata for this branch before confirmation. The transaction
+  // checks that same snapshot again, including changes made while reviewing.
+  const expectedEntries = await repo.branchEntries(root.id);
+  const { records } = entryIndex(entries);
+  let count = 0;
+  for (const id of ids) count += records.get(id)?.size ?? 0;
+  if (
+    count !== expectedEntries.length ||
+    expectedEntries.some(e => !ids.has(e.habitId) || records.get(e.habitId)?.get(e.localDate)?.value !== e.value)
+  )
+    throw new Error('TYPE_CHANGE_STALE');
   const conversion: HabitTypeChange = {
     from: root.type,
     to: type,
     expectedHabitIds: [...ids],
-    expectedEntries: entries.filter(entry => ids.has(entry.habitId)),
+    expectedEntries,
     ...(root.type === 'boolean'
       ? { trueValue: value ?? undefined }
       : type !== 'boolean'

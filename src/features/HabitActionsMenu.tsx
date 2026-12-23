@@ -23,7 +23,7 @@ type Props = {
 };
 
 export function HabitActionsMenu({ habit, editing, navigationPending, onEdit }: Props) {
-  const { habits, entries, repo, refresh, showSuccess, palette: c } = useApp();
+  const { habits, entries, gaps, repo, refresh, showSuccess, palette: c } = useApp();
   const mutation = useHabitMutation(refresh, t('moveRefreshHelp'));
   const [anchor, setAnchor] = useState<PopoverAnchor | null>(null);
   const [panel, setPanel] = useState<'actions' | 'move' | null>(null);
@@ -168,11 +168,15 @@ export function HabitActionsMenu({ habit, editing, navigationPending, onEdit }: 
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={t('moveHabitAction')}
+                  disabled={!!gaps?.length}
+                  accessibilityState={{ disabled: !!gaps?.length, busy: !!gaps?.length }}
                   style={s.menuItem}
                   onPress={() => setPanel('move')}
                 >
                   <Ionicons name="enter-outline" size={19} color={c.text} accessible={false} />
-                  <Text style={[s.optionName, { color: c.text, flex: 1 }]}>{t('moveHabitAction')}</Text>
+                  <Text style={[s.optionName, { color: c.text, flex: 1 }]}>
+                    {gaps?.length ? t('loadingHistory') : t('moveHabitAction')}
+                  </Text>
                 </TouchableOpacity>
               )}
             </View>
